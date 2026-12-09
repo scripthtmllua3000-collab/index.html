@@ -242,13 +242,20 @@
         </div>
       </div>
 
-      <!-- Live JSON Preview Box -->
+      <!-- Pose Code Box (ว่างไว้ วางโค้ตได้ตลอด) -->
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex-1 flex flex-col min-h-[200px]">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-semibold text-slate-300">ตัวอย่างโครงสร้าง .pose.json</span>
-          <button id="btnCopyJson" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer">คัดลอกโค้ด JSON</button>
+        <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-slate-300">โค้ตท่าทาง (.pose.json) — วางแล้วเล่นบนเวที</span>
+          <div class="flex items-center gap-3">
+            <button id="btnUploadCode" type="button" class="text-xs text-amber-300 hover:text-amber-200 font-medium cursor-pointer">อัปโหลดไฟล์</button>
+            <input id="fileCode" type="file" class="hidden">
+            <button id="btnPasteCode" type="button" class="text-xs text-sky-400 hover:text-sky-300 font-medium cursor-pointer">วางจากคลิปบอร์ด</button>
+            <button id="btnClearCode" type="button" class="text-xs text-rose-400 hover:text-rose-300 font-medium cursor-pointer">ล้าง</button>
+            <button id="btnCopyJson" type="button" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer">คัดลอกโค้ตท่าที่สร้าง</button>
+          </div>
         </div>
-        <pre id="jsonPreview" class="flex-1 bg-slate-950 border border-slate-800/90 rounded-xl p-3 text-[11px] font-mono text-emerald-300/90 overflow-auto max-h-52 leading-relaxed"></pre>
+        <textarea id="poseCode" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="วางโค้ตท่าทางตรงนี้ (JSON จากแอป หรือโค้ตรูปแบบไหนก็ได้) หรือกด &quot;อัปโหลดไฟล์&quot; ถ้าโค้ตยาวเกินจะคัดลอก แล้วท่าจะเล่นบนเวทีด้านบนทันที&#10;ช่องนี้ว่างไว้เสมอ กดปุ่ม &quot;ล้าง&quot; เพื่อล้างแล้ววางอันใหม่" class="flex-1 min-h-[160px] bg-slate-950 border border-slate-800/90 focus:border-emerald-500 focus:outline-none rounded-xl p-3 text-[11px] font-mono text-emerald-300/90 overflow-auto max-h-52 leading-relaxed resize-y"></textarea>
+        <p id="codeStatus" class="text-[11px] leading-snug mt-2 text-slate-400">ช่องว่าง — เวทีแสดงท่าตัวอย่างในตัว · วางโค้ตท่าทางลงช่องนี้ได้ตลอด แล้วท่าจะเล่นบนเวทีทันที</p>
       </div>
     </div>
   </main>
@@ -691,6 +698,7 @@
     }
 
     function updateJsonPreview() {
+      return; // ช่องโค้ตว่างไว้ให้วางโค้ตเอง ไม่แสดงท่าที่สร้างอัตโนมัติ
       const obj = buildPoseJson();
       // Shorten base64 strings in visual preview box so it's readable
       const displayObj = JSON.parse(JSON.stringify(obj));
@@ -765,6 +773,7 @@
 
     // ค่าข้อต่อที่ขยับตามเวลา (ต้องตรงกับสูตรใน renderScene / drawAnimeCharacter)
     function charRig(time) {
+      if (rigOverride) return rigOverride;
       const pExtend = smoothstep(0.0, 0.8, time);
       const pGunAppear = smoothstep(3.9, 4.3, time) * (1 - smoothstep(5.1, 5.5, time));
       return {
@@ -1001,6 +1010,8 @@
 
       ctx.clearRect(0, 0, W, H);
 
+      if (state.custom) { renderCustom(time, W, H); return; }
+
       // Phase calculations (0 -> 5.5s)
       // Phase 1 (0.0 - 1.0s): Extend arm forward
       // Phase 2 (1.0 - 3.4s): Dramatic Blackout + 3D Orbiting Emeralds & Dragon Flame
@@ -1221,12 +1232,12 @@
     }
 
     // Helper: Draw 2D Anime Character with articulated forward-extending arm
-    function drawAnimeCharacter(ctx, cx, cy, scale, pExtend, pGunAppear, tTheme, time) {
+    function drawAnimeCharacter(ctx, cx, cy, scale, pExtend, pGunAppear, tTheme, time, rig) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
 
-      const breathe = Math.sin(time * 3.5) * 1.5;
+      const breathe = rig ? rig.breathe : Math.sin(time * 3.5) * 1.5;
 
       // Back Hair (Long Pink/Silver Anime Hair)
       ctx.fillStyle = '#f9a8d4';
@@ -1255,7 +1266,7 @@
       // Left Arm (Supporting / Ready Pose)
       ctx.save();
       ctx.translate(-22, -12 + breathe);
-      ctx.rotate(lerp(0.25, pGunAppear > 0.3 ? -0.65 : 0.4, pExtend));
+      ctx.rotate(rig ? rig.armL : lerp(0.25, pGunAppear > 0.3 ? -0.65 : 0.4, pExtend));
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
       ctx.roundRect(-7, 0, 14, 42, 7);
@@ -1288,7 +1299,7 @@
       // Head & Face
       ctx.save();
       ctx.translate(0, -56 + breathe * 0.7);
-      ctx.rotate(lerp(0, -0.06, pExtend));
+      ctx.rotate(rig ? rig.headRot : lerp(0, -0.06, pExtend));
 
       // Face Base
       ctx.fillStyle = '#ffedd5';
@@ -1329,7 +1340,7 @@
       ctx.save();
       ctx.translate(20, -12 + breathe);
       // Angle rotates from down (0.2 rad) to forward-extended (-1.25 rad)
-      const armAngle = lerp(-0.2, -1.32, pExtend);
+      const armAngle = rig ? rig.armR : lerp(-0.2, -1.32, pExtend);
       ctx.rotate(armAngle);
 
       // Sleeve
@@ -1359,6 +1370,342 @@
       ctx.restore();
 
       ctx.restore();
+    }
+
+
+    // ============================================================================
+    // โหมดโค้ตท่าทาง: วางโค้ต .pose.json ลงในช่องโค้ต แล้วเล่นท่านั้นบนเวทีทันที
+    // (ตัวอ่านโค้ตตัวเดียวกับในล็อบบี้: รับทุกรูปแบบ ไม่ตัดค่า)
+    // ============================================================================
+    state.custom = null;      // ท่าที่อ่านจากช่องโค้ต (null = แสดงท่าตัวอย่างในตัว)
+    state.customRaw = null;   // ข้อมูลดิบของท่านั้น ใช้ตอนส่งออก/คัดลอก
+    let rigOverride = null;
+    const imgCache = new Map();
+    function getImg(src) {
+      let i = imgCache.get(src);
+      if (!i) { i = new Image(); i.src = src; imgCache.set(src, i); }
+      return i;
+    }
+
+    const PN = (v, d) => { v = typeof v === 'string' ? parseFloat(v) : v; return typeof v === 'number' && isFinite(v) ? v : d; };
+    const PMK = v => {
+      if (typeof v !== 'string') return null;
+      const k = v.trim().replace(/^mk:/i, '').replace(/@.*$/, '').toLowerCase();
+      const m = MARKERS.find(x => x.key.toLowerCase() === k);
+      return m ? 'mk:' + m.key : null;
+    };
+    const SPT = v => {
+      if (v == null) return null;
+      if (typeof v === 'string') { const m = PMK(v); return m ? { m: m.slice(3), ox: 0, oy: 0 } : null; }
+      if (Array.isArray(v)) return v.length >= 2 && isFinite(parseFloat(v[0])) && isFinite(parseFloat(v[1])) ? { x: PN(v[0], 50), y: PN(v[1], 50), ox: 0, oy: 0 } : null;
+      if (typeof v === 'object') {
+        const ox = PN(v.dx, 0), oy = PN(v.dy, 0), m = PMK(v.mark);
+        if (m) return { m: m.slice(3), ox, oy };
+        if (v.x != null && v.y != null && isFinite(parseFloat(v.x)) && isFinite(parseFloat(v.y))) return { x: PN(v.x, 50), y: PN(v.y, 50), ox, oy };
+      }
+      return null;
+    };
+    const FXC = (v, d) => typeof v === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v.trim()) ? v.trim() : d;
+/* ล้างข้อความโค้ตให้เป็น JSON: ตัดคอมเมนต์/ลูกน้ำท้าย ใส่เครื่องหมายคำพูดให้คีย์ แปลง '…' เป็น "…" (ไม่รันโค้ต ไม่ใช้ eval) */
+function poseClean(t){let o='',i=0,last='';const n=t.length;
+  while(i<n){const c=t[i];
+    if(c==='"'||c==="'"||c==='`'){let j=i+1,b='';
+      while(j<n&&t[j]!==c){
+        if(t[j]==='\\'&&j+1<n){b+=(t[j+1]==="'"||t[j+1]==='`')?t[j+1]:t[j]+t[j+1];j+=2}
+        else{b+=t[j]==='"'?'\\"':t[j]==='\n'?'\\n':t[j]==='\r'?'':t[j]==='\t'?'\\t':t[j];j++}}
+      o+='"'+b+'"';last='"';i=j+1;continue}
+    if(c==='/'&&t[i+1]==='/'){while(i<n&&t[i]!=='\n')i++;continue}
+    if(c==='/'&&t[i+1]==='*'){const e=t.indexOf('*/',i+2);i=e<0?n:e+2;continue}
+    if(c===','){let j=i+1;while(j<n&&/\s/.test(t[j]))j++;if(t[j]==='}'||t[j]===']'){i++;continue}}
+    if(c==='.'&&/\d/.test(t[i+1]||'')&&!/[\d\w]/.test(last)){o+='0.';last='.';i++;continue}
+    if(c==='+'&&/[\d.]/.test(t[i+1]||'')&&!/[\d\w]/.test(last)){i++;continue}
+    if(/[A-Za-z_$]/.test(c)&&(last==='{'||last===',')){const m=t.slice(i).match(/^([A-Za-z_$][\w$]*)\s*:/);if(m){o+='"'+m[1]+'"';i+=m[1].length;last='"';continue}}
+    o+=c;if(!/\s/.test(c))last=c;i++}
+  return o}
+function poseParse(src){
+  if(src&&typeof src==='object')return src;
+  let s=String(src==null?'':src).replace(/^\uFEFF/,'').trim();
+  const fc=s.match(/```[a-z]*\s*([\s\S]*?)```/i);if(fc)s=fc[1].trim();
+  try{return JSON.parse(s)}catch(e){}
+  const a=s.search(/[{\[]/);if(a<0)throw new Error('ไม่พบโค้ตท่าทางในข้อความ/ไฟล์นี้');
+  const b=s.lastIndexOf(s[a]==='{'?'}':']');if(b<a)throw new Error('โค้ตท่าทางไม่ครบ (วงเล็บไม่ปิด)');
+  try{return JSON.parse(poseClean(s.slice(a,b+1)))}catch(e){throw new Error('อ่านโค้ตท่าทางไม่ได้: '+e.message)}}
+const POSEK=['body','arms','head','fx','scene','say','sound'];
+function poseFind(x,dp){dp=dp||0;if(!x||typeof x!=='object'||dp>8)return null;
+  if(!Array.isArray(x)&&(x.format==='pose'||x.type==='pose'||POSEK.some(k=>x[k]!=null)))return x;
+  for(const v of(Array.isArray(x)?x:Object.values(x))){const r=poseFind(v,dp+1);if(r)return r}return null}
+const BE=e=>typeof e==='string'&&/^\s*(linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\([^)]*\)|steps\([^)]*\))\s*$/i.test(e)?e.trim():'ease-in-out';
+const FE=e=>({linear:'linear','in':'in','ease-in':'in',out:'out','ease-out':'out',inout:'inout','ease-in-out':'inout',ease:'inout'})[String(e==null?'':e).trim().toLowerCase()]||'out';
+function poseNorm(src){
+  const o=poseFind(poseParse(src));
+  if(!o)throw new Error('ไม่พบข้อมูลท่าทางในโค้ต (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / scene / say / sound)');
+  const arr=a=>Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]);
+  const tOf=k=>Math.max(0,PN(k.t!=null?k.t:(k.time!=null?k.time:k.start),0));
+  const trk=(a,mk)=>arr(a).slice(0,5000).map(k=>k&&typeof k==='object'?mk(k):null).filter(Boolean).sort((p,q)=>p.t-q.t);
+  const R={type:'pose',v:2,name:typeof o.name==='string'?o.name.slice(0,80):'',repeat:Math.min(1000,Math.max(1,Math.round(PN(o.repeat,1))))};
+  R.body=trk(o.body,k=>{const sc=PN(k.scale,1);return{t:tOf(k),x:PN(k.x,0),y:PN(k.y,0),rot:PN(k.rot!=null?k.rot:k.rotate,0),ry:k.ry==null?null:PN(k.ry,0),sx:PN(k.sx!=null?k.sx:k.scaleX,sc),sy:PN(k.sy!=null?k.sy:k.scaleY,sc),ease:BE(k.ease)}});
+  const apt=v=>{if(v==null)return null;const mk=PMK(v);if(mk)return mk;
+    if(Array.isArray(v))return v.length>=2&&isFinite(parseFloat(v[0]))&&isFinite(parseFloat(v[1]))?[PN(v[0],50),PN(v[1],50)]:null;
+    if(typeof v==='object'){const m2=PMK(v.mark);if(m2)return m2;if(isFinite(parseFloat(v.x))&&isFinite(parseFloat(v.y)))return[PN(v.x,50),PN(v.y,50)]}
+    return null};
+  R.arms=trk(o.arms,k=>({t:tOf(k),L:apt(k.L!=null?k.L:(k.left!=null?k.left:k.l)),R:apt(k.R!=null?k.R:(k.right!=null?k.right:k.r)),w:Math.min(1,Math.max(0,PN(k.w,1)))}));
+  R.head=trk(o.head,k=>({t:tOf(k),rot:PN(k.rot!=null?k.rot:k.rotate,0)}));
+  R.fx=trk(o.fx,k=>{
+    const im0=k.img||k.image||k.src||k.sprite,img=typeof im0==='string'&&/^(https:|data:image\/)/i.test(im0)?im0:'',
+      emoji=k.emoji!=null?String(k.emoji):(k.text!=null?String(k.text):'');
+    if(!emoji&&!img)return null;
+    const mk=PMK(k.mark)||PMK(k.x)||PMK(k.y),at=SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),to=SPT(k.to),ob=k.orbit&&typeof k.orbit==='object'?k.orbit:null,gr=Array.isArray(k.grip)?k.grip:null,
+      lay=['front','back','auto'].includes(k.layer)?k.layer:(ob?'auto':'front'),r0=PN(k.rot0,0),pos=(v,d)=>{v=PN(v,d);return v>0?v:d};
+    let orbit=null;if(ob){const rx=Math.max(0,PN(ob.rx,20)),ry=Math.max(0,PN(ob.ry,6));
+      orbit={rx,ry,rx1:Math.max(0,PN(ob.rx1,rx)),ry1:Math.max(0,PN(ob.ry1,ry)),turns:PN(ob.turns,1),phase:PN(ob.phase,0),depth:PN(ob.depth,.25),c:SPT(ob.c||ob.center)}}
+    return{t:tOf(k),emoji:emoji.slice(0,64),img,mark:mk||'',x:PN(k.x,50),y:PN(k.y,20),dx:PN(k.dx,0),dy:PN(k.dy,-30),dur:pos(k.dur,1.2),size:pos(k.size,28),count:Math.min(500,Math.max(1,Math.round(PN(k.count,1)))),
+      at,to,orbit,layer:lay,follow:!!k.follow,aim:!!k.aim,ease:FE(k.ease),
+      s0:PN(k.s0,.6),s1:PN(k.s1,1.1),rot0:r0,rot1:PN(k.rot1,r0),spin:PN(k.spin,0),
+      fin:k['in']==null?null:Math.max(0,PN(k['in'],.2)),fout:k.out==null?null:Math.max(0,PN(k.out,.3)),gap:Math.max(0,PN(k.gap,.14)),
+      gx:(gr?PN(gr[0],50):50)/100,gy:(gr?PN(gr[1],50):50)/100,glow:FXC(k.glow,'')}});
+  R.scene=trk(o.scene,k=>{const ty=k.type||k.kind;if(!['dim','flash','ring'].includes(ty))return null;
+    const mk=PMK(k.mark);
+    return{t:tOf(k),type:ty,dur:Math.max(.05,PN(k.dur,1)),a:PN(k.a,ty==='dim'?.7:.6),fin:k['in']==null?null:Math.max(0,PN(k['in'],.3)),fout:k.out==null?null:Math.max(0,PN(k.out,.3)),
+      color:FXC(k.color,ty==='dim'?'#02040a':'#ffffff'),at:SPT(k.at)||(mk?{m:mk.slice(3),ox:0,oy:0}:null),r0:Math.max(0,PN(k.r0,4)),r1:Math.max(0,PN(k.r1,30)),w:Math.max(0,PN(k.w,3))}});
+  /* ความยาวท่า: ใช้ตามที่ไฟล์ระบุ แต่ถ้ามีคีย์เฟรม/เอฟเฟกต์เลยเวลานั้นก็ขยายให้ ไม่ตัดทิ้ง */
+  const ends=[].concat(R.body,R.arms,R.head,R.scene).map(k=>k.t).concat(R.fx.map(f=>f.t+(f.count-1)*f.gap)),dd=PN(o.duration!=null?o.duration:o.length,0);
+  R.duration=Math.max(.2,dd>0?dd:1.5,...ends);
+  if(typeof o.say==='string'&&o.say.trim())R.say=o.say.trim().slice(0,500);
+  const sn=o.sound||o.audio;if(typeof sn==='string'&&/^(https:|data:audio\/)/i.test(sn))R.sound=sn;
+  const cv=o.cover||o.icon;if(typeof cv==='string'&&/^(https:|data:image\/)/i.test(cv))R.cover=cv;
+  if(o.team===true||o.team===1||o.team==='1')R.team=true;
+  R.rev=Date.now();
+  if(!R.body.length&&!R.arms.length&&!R.head.length&&!R.fx.length&&!R.scene.length&&!R.say&&!R.sound)throw new Error('โค้ตท่าทางว่างเปล่า (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / scene / say / sound)');
+  return R}
+
+
+    // ---- เล่นท่าจากโค้ตบนเวที ----
+    const cSeg = (a, t) => {
+      if (!a || !a.length) return null;
+      const n = a.length;
+      if (t <= a[0].t) return [a[0], a[0], 0];
+      if (t >= a[n - 1].t) return [a[n - 1], a[n - 1], 0];
+      for (let i = 0; i < n - 1; i++) if (t < a[i + 1].t) { const d = a[i + 1].t - a[i].t; return [a[i], a[i + 1], d > 0 ? (t - a[i].t) / d : 0]; }
+      return null;
+    };
+    const cEz = x => x * x * (3 - 2 * x);
+    const cEase = (n, p) => n === 'linear' ? p : n === 'ease-in' ? p * p : n === 'ease-out' ? 1 - (1 - p) * (1 - p) : cEz(p);
+    const cFE = { linear: p => p, in: p => p * p, out: p => 1 - (1 - p) * (1 - p), inout: p => p * p * (3 - 2 * p) };
+    let restLocal = null, frameMarks = new Map();
+
+    function cRest() {
+      if (!restLocal) {
+        const keep = rigOverride;
+        rigOverride = { breathe: 0, headRot: 0, armR: -0.2, armL: 0.25 };
+        restLocal = markerLocal(0);
+        rigOverride = keep;
+      }
+      return restLocal;
+    }
+    const cTgt = v => {
+      if (typeof v === 'string') { const p = cRest()[v.replace(/^mk:/i, '')]; return p ? [p[0], p[1]] : null; }
+      if (Array.isArray(v)) return [v[0] / 100 * BOX.w - BOX.w / 2, v[1] / 100 * BOX.h + BOX.top];
+      return null;
+    };
+    function cTotal() { const d = state.custom; return d.duration * d.repeat; }
+    // ค่าข้อต่อ (แขน/หัว) ของท่าที่เวลา time
+    function cRigAt(time) {
+      const d = state.custom, total = cTotal();
+      const tt = time >= total ? d.duration : time % d.duration;
+      const ramp = Math.max(0, Math.min(1, time / 0.16, (total - time) / 0.16));
+      const b = Math.sin(time * 3.5) * 1.5;
+      const arm = side => {
+        const rest = side === 'L' ? 0.25 : -0.2, pv = side === 'L' ? [-22, -12 + b] : [20, -12 + b];
+        const ar = cSeg(d.arms, tt);
+        if (!ar) return { ang: rest, w: 0 };
+        const a = ar[0], c = ar[1], ta = a[side] ? cTgt(a[side]) : null, tb = c[side] ? cTgt(c[side]) : null, A = ta || tb;
+        if (!A) return { ang: rest, w: 0 };
+        const k = cEz(ar[2]), B = tb || ta, wa = ta ? a.w : 0, wb = tb ? c.w : 0;
+        const T = [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k], w = (wa + (wb - wa) * k) * ramp;
+        const aim = Math.atan2(-(T[0] - pv[0]), T[1] - pv[1]);
+        return { ang: rest + (aim - rest) * w, w };
+      };
+      const L = arm('L'), R = arm('R'), hs = cSeg(d.head, tt);
+      const head = hs ? (hs[0].rot + (hs[1].rot - hs[0].rot) * cEz(hs[2])) * ramp : 0;
+      return { breathe: b, headRot: head * Math.PI / 180, armR: R.ang, armL: L.ang, ext: Math.max(L.w, R.w), tt };
+    }
+    // ตำแหน่งจุดสำคัญ (เป็น % ของกรอบตัวละคร) ที่เวลา tm
+    function cMarksPct(tm) {
+      const key = tm.toFixed(3);
+      if (frameMarks.has(key)) return frameMarks.get(key);
+      const keep = rigOverride;
+      rigOverride = cRigAt(tm);
+      const L = markerLocal(tm), out = {};
+      rigOverride = keep;
+      MARKERS.forEach(m => { out[m.key] = localToPct(L[m.key]); });
+      frameMarks.set(key, out);
+      return out;
+    }
+
+    function renderCustom(time, W, H) {
+      const d = state.custom, tTheme = themes[state.theme], total = cTotal();
+      frameMarks = new Map();
+      const tt = time >= total ? d.duration : time % d.duration;
+      const rep = d.repeat, dur = d.duration;
+      const scale = Math.min(W, H) / 430, cx = W * 0.5, cy = H * 0.55;
+
+      document.getElementById('phaseBadge').textContent = 'ท่าจากโค้ต: ' + (d.name || 'ไม่มีชื่อ');
+      document.getElementById('timeBadge').textContent = `${time.toFixed(2)}s / ${total.toFixed(2)}s`;
+
+      // พื้นหลัง
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#1e293b'); bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)'; ctx.lineWidth = 1;
+      for (let gx = 0; gx < W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, H * 0.72); ctx.lineTo(gx, H); ctx.stroke(); }
+
+      // ลำตัว (เลื่อน/เอียง/ยืดหด) รอบจุดกลางกรอบตัวละคร
+      const bs = cSeg(d.body, tt);
+      let bx = 0, by = 0, br = 0, sx = 1, sy = 1;
+      if (bs) {
+        const k = cEase(bs[0].ease, bs[2]), a = bs[0], c = bs[1];
+        bx = lerp(a.x, c.x, k); by = lerp(a.y, c.y, k);
+        const useY = d.body.some(q => q.ry != null);
+        if (useY) sx = Math.cos(lerp(a.ry || 0, c.ry || 0, k) * Math.PI / 180); else br = lerp(a.rot, c.rot, k);
+        sx *= lerp(a.sx, c.sx, k); sy = lerp(a.sy, c.sy, k);
+      }
+      const P0 = cx, P1 = cy + (BOX.top + BOX.h / 2) * scale;
+      const T0 = bx / 100 * BOX.w * scale, T1 = by / 100 * BOX.h * scale;
+      const cosr = Math.cos(br * Math.PI / 180), sinr = Math.sin(br * Math.PI / 180);
+      const toWorld = (x, y) => { const dx = (x - P0) * sx, dy = (y - P1) * sy; return [P0 + T0 + dx * cosr - dy * sinr, P1 + T1 + dx * sinr + dy * cosr]; };
+      const pctWorld = p => toWorld(cx + (p[0] / 100 * BOX.w - BOX.w / 2) * scale, cy + (p[1] / 100 * BOX.h + BOX.top) * scale);
+
+      // จุดสำคัญจริงตามท่า ณ ตอนนี้
+      const rig = cRigAt(time);
+      rigOverride = rig;
+      liveMarks = computeMarkers(time, cx, cy, scale);
+      Object.keys(liveMarks).forEach(k => { const w = toWorld(liveMarks[k].x, liveMarks[k].y); liveMarks[k].x = w[0]; liveMarks[k].y = w[1]; });
+
+      // ฉาก (dim วาดหลังตัวละคร / flash,ring วาดหน้า)
+      const sceneA = (s, el) => {
+        const fi = s.fin == null ? 0.25 * s.dur : s.fin, fo = s.fout == null ? 0.25 * s.dur : s.fout;
+        return s.a * Math.min(1, fi > 0 ? el / fi : 1, fo > 0 ? (s.dur - el) / fo : 1);
+      };
+      const eachScene = fn => d.scene.forEach(s => { for (let r = 0; r < rep; r++) { const el = time - (s.t + r * dur); if (el >= 0 && el < s.dur) fn(s, el); } });
+      eachScene((s, el) => { if (s.type === 'dim') { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, sceneA(s, el))); ctx.fillStyle = s.color; ctx.fillRect(0, 0, W, H); ctx.restore(); } });
+
+      // เอฟเฟกต์ทุกชิ้น (คำนวณตำแหน่งเหมือนเอนจินในล็อบบี้)
+      const back = [], front = [];
+      d.fx.forEach(f => {
+        const at = f.at || (f.mark ? { m: f.mark.replace(/^mk:/i, ''), ox: 0, oy: 0 } : { x: f.x, y: f.y, ox: 0, oy: 0 });
+        const fin = f.fin == null ? 0.2 * f.dur : f.fin, fout = f.fout == null ? 0.3 * f.dur : f.fout;
+        for (let r = 0; r < rep; r++) for (let n = 0; n < f.count; n++) {
+          const sp = f.t + r * dur + n * f.gap, el = time - sp, p = el / f.dur;
+          if (el < 0 || p >= 1) continue;
+          const tm = f.follow ? time : sp;
+          const pp = s => {
+            let x = 50, y = 50;
+            if (s && s.m) { const M = cMarksPct(tm)[s.m]; if (M) { x = M[0]; y = M[1]; } }
+            else if (s && s.x != null) { x = s.x; y = s.y; }
+            return [x + ((s && s.ox) || 0), y + ((s && s.oy) || 0)];
+          };
+          const k = (cFE[f.ease] || cFE.out)(p), A = pp(at);
+          let X, Y, ang = f.rot0 + (f.rot1 - f.rot0) * p + f.spin * el, dep = 1, sc = f.s0 + (f.s1 - f.s0) * p;
+          if (f.orbit) {
+            const o = f.orbit, c0 = o.c ? pp(o.c) : A, c1 = f.to ? pp(f.to) : c0;
+            const ox = c0[0] + (c1[0] - c0[0]) * k, oy = c0[1] + (c1[1] - c0[1]) * k;
+            const rx = o.rx + (o.rx1 - o.rx) * k, ry = o.ry + (o.ry1 - o.ry) * k;
+            const a = (o.phase + o.turns * 360 * p + n * 360 / f.count) * Math.PI / 180;
+            X = ox + rx * Math.cos(a); Y = oy + ry * Math.sin(a); dep = Math.sin(a); sc *= 1 + o.depth * dep;
+          } else {
+            const B = f.to ? pp(f.to) : [A[0] + f.dx, A[1] + f.dy];
+            X = A[0] + (B[0] - A[0]) * k; Y = A[1] + (B[1] - A[1]) * k;
+            if (f.aim) ang += Math.atan2((B[1] - A[1]) * BOX.h, (B[0] - A[0]) * BOX.w) * 180 / Math.PI;
+          }
+          const w = pctWorld([X, Y]);
+          const it = { f, x: w[0], y: w[1], ang, sc: Math.max(0, sc), op: Math.max(0, Math.min(1, fin > 0 ? el / fin : 1, fout > 0 ? (f.dur - el) / fout : 1)) };
+          const isBack = f.layer === 'back' || (f.layer === 'auto' && dep < 0);
+          (isBack ? back : front).push(it);
+        }
+      });
+      const drawFxItem = it => {
+        const f = it.f, size = f.size * Math.max(0.8, scale);
+        ctx.save();
+        ctx.globalAlpha = it.op;
+        ctx.translate(it.x, it.y); ctx.rotate(it.ang * Math.PI / 180); ctx.scale(it.sc, it.sc);
+        if (f.glow) { ctx.shadowColor = f.glow; ctx.shadowBlur = 8; }
+        if (f.img) {
+          const im = getImg(f.img);
+          if (im.complete && im.naturalWidth) ctx.drawImage(im, -size * f.gx, -size * f.gy, size, size);
+        } else {
+          ctx.font = `${size * 0.9}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(f.emoji, (0.5 - f.gx) * size, (0.5 - f.gy) * size);
+        }
+        ctx.restore();
+      };
+      back.forEach(drawFxItem);
+
+      // ตัวละคร (ใส่ท่าลำตัว) — แขน/หัวตามโค้ต
+      ctx.save();
+      ctx.translate(P0 + T0, P1 + T1); ctx.rotate(br * Math.PI / 180); ctx.scale(sx, sy); ctx.translate(-P0, -P1);
+      drawAnimeCharacter(ctx, cx, cy, scale, rig.ext, 0, tTheme, time, rig);
+      ctx.restore();
+
+      front.forEach(drawFxItem);
+
+      eachScene((s, el) => {
+        if (s.type === 'flash') { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, sceneA(s, el))); ctx.fillStyle = s.color; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+        else if (s.type === 'ring') {
+          const at = s.at || { x: 50, y: 55, ox: 0, oy: 0 }, p = el / s.dur;
+          let x = at.x, y = at.y;
+          if (at.m) { const M = cMarksPct(time)[at.m]; if (M) { x = M[0]; y = M[1]; } else { x = 50; y = 50; } }
+          const w = pctWorld([x + (at.ox || 0), y + (at.oy || 0)]);
+          ctx.save(); ctx.globalAlpha = Math.max(0, s.a * (1 - p)); ctx.strokeStyle = s.color; ctx.lineWidth = s.w;
+          ctx.beginPath(); ctx.arc(w[0], w[1], Math.max(1, BOX.w * scale * lerp(s.r0, s.r1, p) / 100), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        }
+      });
+
+      // กรอบตัวละครในเกม + จุดสำคัญ
+      if (state.viewMode === 'gameSim') {
+        const boxW = BOX.w * scale, boxH = BOX.h * scale, bx0 = cx - boxW / 2, by0 = cy + BOX.top * scale;
+        ctx.save(); ctx.strokeStyle = '#38bdf8'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeRect(bx0, by0, boxW, boxH); ctx.restore();
+      }
+      drawMarkerOverlay(ctx, W, scale);
+      updateMarkPos();
+
+      // ข้อความลอย (say)
+      if (d.say) {
+        const al = Math.max(0, Math.min(1, time / 0.3, (total - time) / 0.4));
+        ctx.save(); ctx.globalAlpha = al;
+        ctx.font = `600 ${Math.round(13 * Math.max(0.85, scale))}px Prompt, sans-serif`;
+        const tw = ctx.measureText(d.say).width + 24, sy0 = cy - 148 * scale;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'; ctx.strokeStyle = tTheme.primary; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(cx - tw / 2, sy0, tw, 30, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.fillText(d.say, cx, sy0 + 20);
+        ctx.restore();
+      }
+    }
+
+    // ---- ช่องโค้ตท่าทาง: ว่างไว้ วางเมื่อไหร่ก็ได้ มีปุ่มล้าง ----
+    function setCodeStatus(msg, kind) {
+      const st = document.getElementById('codeStatus');
+      st.textContent = msg;
+      st.className = 'text-[11px] leading-snug mt-2 ' + (kind === 'ok' ? 'text-emerald-400' : kind === 'err' ? 'text-rose-400' : 'text-slate-400');
+    }
+    function applyPoseCode(override) {
+      const text = typeof override === 'string' ? override : document.getElementById('poseCode').value, slider = document.getElementById('timelineSlider');
+      if (!text.trim()) {
+        state.custom = null; state.customRaw = null; rigOverride = null;
+        state.duration = 5.5; slider.max = 5.5; state.time = 0; state.playing = true; updatePlayPauseIcon();
+        setCodeStatus('ช่องว่าง — เวทีแสดงท่าตัวอย่างในตัว · วางโค้ตท่าทางลงช่องนี้ได้ตลอด แล้วท่าจะเล่นบนเวทีทันที', '');
+        return;
+      }
+      try {
+        const raw = poseFind(poseParse(text));
+        if (!raw) throw new Error('อ่านโค้ตได้ แต่ไม่พบข้อมูลท่าทาง (ต้องมีอย่างน้อย 1 อย่างใน body / arms / head / fx / scene / say / sound)');
+        const d = poseNorm(raw);
+        state.custom = d; state.customRaw = raw; restLocal = null;
+        state.duration = d.duration * d.repeat; slider.max = state.duration.toFixed(2);
+        state.time = 0; state.playing = true; updatePlayPauseIcon();
+        setCodeStatus(`✓ อ่านโค้ตได้ — กำลังเล่นบนเวที · ยาว ${d.duration.toFixed(2)}s ×${d.repeat} · body ${d.body.length} · arms ${d.arms.length} · head ${d.head.length} · fx ${d.fx.length} · scene ${d.scene.length}` + (d.sound ? ' · มีเสียง (ไม่เล่นในตัวอย่าง)' : ''), 'ok');
+      } catch (e) {
+        setCodeStatus('✗ ' + e.message + (state.custom ? ' (เวทียังเล่นโค้ตล่าสุดที่อ่านได้)' : ''), 'err');
+      }
     }
 
     // 5. Animation Loop
@@ -1496,7 +1843,7 @@
     // Export .pose.json File Download
     document.getElementById('btnExportJson').addEventListener('click', () => {
       try {
-        const poseData = buildPoseJson();
+        const poseData = state.customRaw || buildPoseJson();
         const jsonStr = JSON.stringify(poseData, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -1517,7 +1864,7 @@
 
     // Copy Full JSON to Clipboard
     document.getElementById('btnCopyJson').addEventListener('click', () => {
-      const fullJson = JSON.stringify(buildPoseJson(), null, 2);
+      const fullJson = JSON.stringify(state.customRaw || buildPoseJson(), null, 2);
       const textarea = document.createElement('textarea');
       textarea.value = fullJson;
       document.body.appendChild(textarea);
@@ -1565,6 +1912,35 @@
       }
       updateJsonPreview();
     });
+
+    // ช่องโค้ตท่าทาง
+    (() => {
+      const ta = document.getElementById('poseCode');
+      let tm = 0;
+      const sched = () => { clearTimeout(tm); tm = setTimeout(applyPoseCode, 250); };
+      ta.addEventListener('input', sched);
+      ta.addEventListener('paste', sched);
+      document.getElementById('btnClearCode').addEventListener('click', () => { ta.value = ''; applyPoseCode(); ta.focus(); });
+      // อัปโหลดไฟล์ท่าทาง (ใช้เมื่อโค้ตยาวเกินจะคัดลอกบนมือถือ) — รับไฟล์ชนิดไหนก็ได้ที่ข้างในเป็นโค้ตท่า
+      const fi = document.getElementById('fileCode');
+      const loadFile = async f => {
+        if (!f) return;
+        try {
+          const text = await f.text(), kb = Math.round(f.size / 1024);
+          if (text.length <= 150000) { ta.value = text; applyPoseCode(); }
+          else { ta.value = ''; applyPoseCode(text); }   // ไฟล์ใหญ่: ไม่ยัดลงช่อง (กันค้าง) เล่นจากไฟล์ตรง ๆ
+          if (state.custom && text.length > 150000) setCodeStatus(`✓ โหลดไฟล์ "${f.name}" (${kb} KB) แล้ว — กำลังเล่นบนเวที (ไฟล์ใหญ่จึงไม่แสดงโค้ตในช่อง) · fx ${state.custom.fx.length} · body ${state.custom.body.length} · arms ${state.custom.arms.length}`, 'ok');
+        } catch (e) { setCodeStatus('✗ อ่านไฟล์ไม่ได้: ' + e.message, 'err'); }
+      };
+      document.getElementById('btnUploadCode').addEventListener('click', () => fi.click());
+      fi.addEventListener('change', async () => { await loadFile(fi.files[0]); fi.value = ''; });
+      ta.addEventListener('dragover', e => e.preventDefault());
+      ta.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { e.preventDefault(); loadFile(f); } });
+      document.getElementById('btnPasteCode').addEventListener('click', async () => {
+        try { ta.value = await navigator.clipboard.readText(); applyPoseCode(); }
+        catch (e) { ta.focus(); showToast('เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด — กดค้างที่ช่องโค้ตแล้วเลือกวางได้เลย'); }
+      });
+    })();
 
     // Initialize on Window Load
     window.onload = function () {
