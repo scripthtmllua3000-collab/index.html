@@ -95,6 +95,9 @@
           <button id="modeStudio" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 transition">โหมดซีนเต็ม (จอดำ)</button>
           <button id="modeGameSim" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">จำลองกรอบตัวละครในเกม</button>
         </div>
+
+        <!-- Key Points Toggle -->
+        <button id="btnMarks" class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg text-xs font-medium bg-pink-500 text-slate-950 transition">● จุดสำคัญ: เปิด</button>
       </div>
 
       <!-- Playback Controls Bar -->
@@ -211,7 +214,31 @@
             <li>วาดสไปรต์ <b>ผลึกมรกต 3D</b> และ <b>ปืน M1014</b> ด้วย Canvas แล้วฝังเป็น <code class="text-emerald-300">img</code> แทนอีโมจิ</li>
             <li>จัดพิกัดวงโคจรมรกตให้วนรอบตัวซ้าย-ขวา (ไม่ลอยทับหน้าตัวละคร)</li>
             <li>ปรับองศาแขนขวาให้ยื่นระดับอกอย่างเป็นธรรมชาติ</li>
+            <li>รู้จัก <b>จุดสำคัญของตัวละครครบทุกจุด</b> (ชื่อ/ลำดับตรงกับ <code class="text-emerald-300">mk:</code> ในเกม) และจุดเคลื่อนตามท่าทางจริง</li>
           </ul>
+        </div>
+      </div>
+
+      <!-- Character Key Points Panel -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-pink-400"></span>
+            จุดสำคัญของตัวละคร <span id="markCountBadge" class="text-pink-300 font-semibold"></span>
+          </h2>
+          <label class="flex items-center gap-1.5 cursor-pointer text-xs text-slate-300 select-none">
+            <input id="chkMarks" type="checkbox" checked class="rounded accent-pink-500 w-4 h-4">
+            <span>แสดงบนเวที</span>
+          </label>
+        </div>
+
+        <div id="markDetail" class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 leading-relaxed"></div>
+
+        <div id="markList" class="flex flex-col gap-2.5"></div>
+
+        <div class="pt-2.5 border-t border-slate-800/80">
+          <label class="block text-xs text-slate-400 mb-1.5">ปล่อยประกายเปลวมังกรที่จุด (ใส่ <code class="text-pink-300">mark</code> ลงใน fx)</label>
+          <select id="selSparkMark" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-pink-500 focus:outline-none text-sm text-white"></select>
         </div>
       </div>
 
@@ -287,7 +314,11 @@
       darkness: 0.88,
       gunSize: 96,
       poseName: 'M1014 กรีน เฟลม ดราโก',
-      poseSay: 'จงตื่นขึ้น... กรีน เฟลม ดราโก!'
+      poseSay: 'จงตื่นขึ้น... กรีน เฟลม ดราโก!',
+      showMarks: true,
+      selMark: '',
+      hoverMark: '',
+      sparkMark: ''
     };
 
     const themes = {
@@ -561,7 +592,7 @@
       const count = parseInt(state.emeraldCount, 10);
       const halfCount = Math.max(2, Math.min(8, Math.round(count / 2)));
 
-      return {
+      const pose = {
         format: "pose",
         name: state.poseName.trim() || "M1014 กรีน เฟลม ดราโก",
         duration: 5.5,
@@ -655,6 +686,8 @@
           }
         ]
       };
+      pose.fx.push(...sparkFx());
+      return pose;
     }
 
     function updateJsonPreview() {
@@ -689,6 +722,276 @@
       const t = clamp((x - e0) / (e1 - e0), 0, 1);
       return t * t * (3 - 2 * t);
     };
+
+
+    // ============================================================================
+    // Character Key Points (Markers)
+    // ชื่อ (key) และลำดับตรงกับ MKL ในเกม -> ใช้เป็น "mk:handR" / mark:"eyeL" ใน .pose.json ได้เลย
+    // ซ้าย/ขวา = ซ้าย/ขวาของ "หน้าจอ" (เหมือนที่เกมใช้: L คือฝั่ง x น้อย)
+    // ============================================================================
+    const MARK_GROUPS = {
+      head:  { th: 'หัว / ใบหน้า', color: '#f472b6' },
+      torso: { th: 'ลำตัว',        color: '#fbbf24' },
+      arm:   { th: 'แขน / มือ',    color: '#38bdf8' },
+      leg:   { th: 'ขา / เท้า',    color: '#34d399' }
+    };
+    const MARKERS = [
+      ['head', 'หัว', 'head'], ['forehead', 'หน้าผาก', 'head'], ['eyeL', 'ตาซ้าย', 'head'], ['eyeR', 'ตาขวา', 'head'],
+      ['earL', 'หูซ้าย', 'head'], ['earR', 'หูขวา', 'head'], ['mouth', 'ปาก', 'head'],
+      ['neck', 'คอ', 'torso'], ['chest', 'หน้าอก', 'torso'], ['torso', 'ลำตัว', 'torso'], ['waist', 'เอว', 'torso'],
+      ['hipL', 'สะโพกซ้าย', 'torso'], ['hipR', 'สะโพกขวา', 'torso'],
+      ['upArmL', 'แขนท่อนบนซ้าย', 'arm'], ['upArmR', 'แขนท่อนบนขวา', 'arm'],
+      ['foreArmL', 'แขนท่อนล่างซ้าย', 'arm'], ['foreArmR', 'แขนท่อนล่างขวา', 'arm'],
+      ['handL', 'มือซ้าย', 'arm'], ['handR', 'มือขวา', 'arm'],
+      ['shinL', 'หน้าแข้งซ้าย', 'leg'], ['shinR', 'หน้าแข้งขวา', 'leg'],
+      ['ankleL', 'ตาตุ่มซ้าย', 'leg'], ['ankleR', 'ตาตุ่มขวา', 'leg'],
+      ['footL', 'เท้าซ้าย', 'leg'], ['footR', 'เท้าขวา', 'leg']
+    ].map(([key, th, g], i) => ({ key, th, g, n: i + 1 }));
+    const MARK_BY_KEY = Object.fromEntries(MARKERS.map(m => [m.key, m]));
+
+    // เส้นโครงเชื่อมจุด (แสดงตอนเปิดโหมดจุดสำคัญ)
+    const SKEL = [
+      ['head', 'neck'], ['neck', 'chest'], ['chest', 'torso'], ['torso', 'waist'],
+      ['waist', 'hipL'], ['waist', 'hipR'],
+      ['neck', 'upArmL'], ['upArmL', 'foreArmL'], ['foreArmL', 'handL'],
+      ['neck', 'upArmR'], ['upArmR', 'foreArmR'], ['foreArmR', 'handR'],
+      ['hipL', 'shinL'], ['shinL', 'ankleL'], ['ankleL', 'footL'],
+      ['hipR', 'shinR'], ['shinR', 'ankleR'], ['ankleR', 'footR']
+    ];
+
+    // กรอบตัวละครในเกม (หน่วยพิกัดตัวละคร ก่อนคูณ scale) — ตรงกับกรอบประ "จำลองกรอบตัวละครในเกม"
+    const BOX = { w: 220, h: 310, top: -0.52 * 310 };
+    let liveMarks = {};   // key -> { x, y (px บนเวที), px, py (% ของกรอบตัวละคร) }
+
+    // ค่าข้อต่อที่ขยับตามเวลา (ต้องตรงกับสูตรใน renderScene / drawAnimeCharacter)
+    function charRig(time) {
+      const pExtend = smoothstep(0.0, 0.8, time);
+      const pGunAppear = smoothstep(3.9, 4.3, time) * (1 - smoothstep(5.1, 5.5, time));
+      return {
+        breathe: Math.sin(time * 3.5) * 1.5,
+        headRot: lerp(0, -0.06, pExtend),
+        armR: lerp(-0.2, -1.32, pExtend),
+        armL: lerp(0.25, pGunAppear > 0.3 ? -0.65 : 0.4, pExtend)
+      };
+    }
+
+    // ตำแหน่งจุดทั้งหมดในพิกัดตัวละคร (จุดศูนย์กลาง = origin ที่ drawAnimeCharacter ใช้)
+    function markerLocal(time) {
+      const r = charRig(time), b = r.breathe;
+      const hy = -56 + b * 0.7, cs = Math.cos(r.headRot), sn = Math.sin(r.headRot);
+      const H = (x, y) => [x * cs - y * sn, hy + x * sn + y * cs];                 // จุดบนหัว (หมุนตามหัว)
+      const A = (px, py, a, d) => [px - d * Math.sin(a), py + d * Math.cos(a)];      // จุดตามแนวแขน
+      return {
+        head: H(0, 0), forehead: H(0, -19), eyeL: H(-11, 4), eyeR: H(12, 4),
+        earL: H(-31, 2), earR: H(31, 2), mouth: H(0, 17),
+        neck: [0, -22 + b], chest: [0, 5 + b], torso: [0, 24 + b], waist: [0, 44 + b],
+        hipL: [-15, 52 + b], hipR: [15, 52 + b],
+        upArmL: A(-22, -12 + b, r.armL, 11), upArmR: A(20, -12 + b, r.armR, 14),
+        foreArmL: A(-22, -12 + b, r.armL, 29), foreArmR: A(20, -12 + b, r.armR, 40),
+        handL: A(-22, -12 + b, r.armL, 44), handR: A(20, -12 + b, r.armR, 60),
+        shinL: [-10.5, 68], shinR: [10.5, 68], ankleL: [-10.5, 84], ankleR: [10.5, 84],
+        footL: [-11, 98], footR: [11, 98]
+      };
+    }
+
+    const localToPct = p => [(p[0] + BOX.w / 2) / BOX.w * 100, (p[1] - BOX.top) / BOX.h * 100];
+
+    function computeMarkers(time, cx, cy, scale) {
+      const L = markerLocal(time), out = {};
+      MARKERS.forEach(m => {
+        const p = L[m.key], pc = localToPct(p);
+        out[m.key] = { x: cx + p[0] * scale, y: cy + p[1] * scale, px: pc[0], py: pc[1] };
+      });
+      return out;
+    }
+
+    // เอฟเฟกต์ประกายที่ผูกกับจุด (ออกมาเป็น fx[].mark ใน .pose.json)
+    const SPARK = { t: 2.0, dx: 0, dy: -14, dur: 1.0, size: 30, count: 3 };
+
+    function sparkFx() {
+      const key = state.sparkMark;
+      if (!key || !MARK_BY_KEY[key]) return [];
+      const pc = localToPct(markerLocal(SPARK.t)[key]);
+      return [{
+        t: SPARK.t, img: sprites.flameDataUrl, mark: key,
+        x: +pc[0].toFixed(1), y: +pc[1].toFixed(1),   // สำรองไว้ ถ้าตัวละครในเกมไม่มีจุดนี้
+        dx: SPARK.dx, dy: SPARK.dy, dur: SPARK.dur, size: SPARK.size, count: SPARK.count
+      }];
+    }
+
+    function drawSpark(ctx, time, scale) {
+      const mk = liveMarks[state.sparkMark];
+      const im = sprites.flameImg;
+      if (!mk || !im.complete || !im.naturalWidth) return;
+      for (let n = 0; n < SPARK.count; n++) {
+        const p = (time - (SPARK.t + n * 0.14)) / SPARK.dur;
+        if (p <= 0 || p >= 1) continue;
+        const e = 1 - (1 - p) * (1 - p);
+        const a = p < 0.2 ? p / 0.2 : (p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3);
+        const sz = SPARK.size * Math.max(0.8, scale) * (0.6 + 0.5 * p);
+        const x = mk.x + BOX.w * scale * SPARK.dx / 100 * e;
+        const y = mk.y + BOX.h * scale * SPARK.dy / 100 * e;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.drawImage(im, x - sz / 2, y - sz / 2, sz, sz);
+        ctx.restore();
+      }
+    }
+
+    function drawMarkerLabel(ctx, W, key) {
+      const m = MARK_BY_KEY[key], p = liveMarks[key];
+      if (!m || !p) return;
+      let text = `${m.n}. ${m.th}`;
+      if (state.viewMode === 'gameSim') text += `  (${p.px.toFixed(0)}%, ${p.py.toFixed(0)}%)`;
+      ctx.font = '600 11px Prompt, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(text).width + 14, th = 20;
+      const right = p.x + 14 + tw < W - 4;
+      const lx = right ? p.x + 12 : p.x - 12 - tw;
+      const ly = p.y - 22;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+      ctx.strokeStyle = MARK_GROUPS[m.g].color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(lx, ly - th / 2, tw, th, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(text, lx + 7, ly + 0.5);
+    }
+
+    function drawMarkerOverlay(ctx, W, scale) {
+      if (!state.showMarks) return;
+      ctx.save();
+      // เส้นโครง
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+      SKEL.forEach(([a, b]) => {
+        const p = liveMarks[a], q = liveMarks[b];
+        if (!p || !q) return;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // จุด
+      const r = clamp(4.2 * scale + 1.8, 4, 8.5);
+      MARKERS.forEach(m => {
+        const p = liveMarks[m.key], sel = state.selMark === m.key;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sel ? r + 2.5 : r, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = MARK_GROUPS[m.g].color;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = sel ? 2.5 : 1.5;
+        ctx.strokeStyle = sel ? '#ffffff' : 'rgba(2, 6, 23, 0.85)';
+        ctx.stroke();
+        if (r >= 6) {
+          ctx.fillStyle = '#020617';
+          ctx.font = `700 ${Math.round(r * 1.2)}px Prompt, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(m.n), p.x, p.y + 0.5);
+        }
+      });
+
+      // ป้ายชื่อจุดที่เลือก / ชี้อยู่
+      [state.selMark, state.hoverMark].filter((k, i, a) => k && a.indexOf(k) === i).forEach(k => drawMarkerLabel(ctx, W, k));
+      ctx.restore();
+    }
+
+    function updateMarkPos() {
+      const el = document.getElementById('markPos');
+      const p = liveMarks[state.selMark];
+      if (el && p) el.textContent = `x ${p.px.toFixed(1)}%  ·  y ${p.py.toFixed(1)}%`;
+    }
+
+    // ---- Key Points UI ----
+    function buildMarkerPanel() {
+      document.getElementById('markCountBadge').textContent = `${MARKERS.length} จุด`;
+      const list = document.getElementById('markList');
+      list.innerHTML = Object.entries(MARK_GROUPS).map(([g, info]) => {
+        const chips = MARKERS.filter(m => m.g === g).map(m =>
+          `<button type="button" data-mk="${m.key}" class="mk-chip px-2 py-1 rounded-lg text-[11px] border bg-slate-950 text-slate-300 transition" style="border-color:${info.color}66">` +
+          `<span class="font-mono opacity-70 mr-1">${m.n}</span>${m.th}</button>`).join('');
+        return `<div><div class="text-[11px] font-semibold mb-1.5" style="color:${info.color}">${info.th}</div><div class="flex flex-wrap gap-1.5">${chips}</div></div>`;
+      }).join('');
+      list.querySelectorAll('.mk-chip').forEach(b => {
+        b.addEventListener('click', () => selectMarker(state.selMark === b.dataset.mk ? '' : b.dataset.mk));
+      });
+
+      const sel = document.getElementById('selSparkMark');
+      sel.innerHTML = '<option value="">— ไม่ใช้ —</option>' +
+        MARKERS.map(m => `<option value="${m.key}">${m.n}. ${m.th} (${m.key})</option>`).join('');
+
+      refreshMarkerUI();
+      refreshMarkDetail();
+    }
+
+    function refreshMarkerUI() {
+      document.querySelectorAll('.mk-chip').forEach(b => {
+        const m = MARK_BY_KEY[b.dataset.mk], col = MARK_GROUPS[m.g].color, on = state.selMark === m.key;
+        b.style.backgroundColor = on ? col : '';
+        b.style.color = on ? '#020617' : '';
+        b.style.fontWeight = on ? '700' : '';
+      });
+    }
+
+    function refreshMarkDetail() {
+      const box = document.getElementById('markDetail');
+      const m = MARK_BY_KEY[state.selMark];
+      if (!m) {
+        box.innerHTML = 'แตะจุดบนเวที หรือเลือกชื่อจากรายการด้านล่าง เพื่อดูชื่อ <code class="text-pink-300">mark</code> และพิกัดที่ขยับตามท่าทาง';
+        return;
+      }
+      const col = MARK_GROUPS[m.g].color;
+      box.innerHTML =
+        `<div class="flex items-center justify-between gap-2"><div><span class="font-semibold" style="color:${col}">${m.n}. ${m.th}</span>` +
+        `<span class="text-slate-500"> · ${m.key}</span></div>` +
+        `<button id="btnCopyMark" type="button" class="text-pink-400 hover:text-pink-300 font-medium shrink-0">คัดลอก mk:${m.key}</button></div>` +
+        `<div class="mt-1">ตำแหน่งในกรอบตัวละคร: <span id="markPos" class="font-mono text-emerald-300">-</span></div>`;
+      document.getElementById('btnCopyMark').addEventListener('click', () => copyText('mk:' + m.key));
+    }
+
+    function selectMarker(key) {
+      state.selMark = key || '';
+      refreshMarkerUI();
+      refreshMarkDetail();
+    }
+
+    function setShowMarks(v) {
+      state.showMarks = !!v;
+      document.getElementById('chkMarks').checked = state.showMarks;
+      const btn = document.getElementById('btnMarks');
+      btn.textContent = state.showMarks ? '● จุดสำคัญ: เปิด' : '○ จุดสำคัญ: ปิด';
+      btn.className = 'absolute bottom-3 right-3 px-2.5 py-1 rounded-lg text-xs font-medium transition ' +
+        (state.showMarks ? 'bg-pink-500 text-slate-950' : 'bg-slate-950/80 border border-slate-700 text-slate-300');
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('คัดลอก ' + text + ' แล้ว');
+    }
+
+    function pickMarker(ev) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+      let best = '', bd = 1e9;
+      MARKERS.forEach(m => {
+        const p = liveMarks[m.key];
+        if (!p) return;
+        const d = Math.hypot(p.x - mx, p.y - my);
+        if (d < bd) { bd = d; best = m.key; }
+      });
+      return bd <= 16 ? best : '';
+    }
 
     function renderScene(time) {
       const rect = container.getBoundingClientRect();
@@ -751,6 +1054,9 @@
       const charY = H * 0.55 + Math.sin(time * 3) * (pBlackoutIn * -4);
       const scale = Math.min(W, H) / 430;
 
+      // จุดสำคัญของตัวละครตามท่าทางในเฟรมนี้
+      liveMarks = computeMarkers(time, charX, charY, scale);
+
       ctx.save();
       ctx.translate(charX, H * 0.84);
       ctx.scale(scale, scale * 0.32);
@@ -779,8 +1085,9 @@
       const count = parseInt(state.emeraldCount, 10);
       const emeralds = [];
       const orbitVisibility = smoothstep(0.9, 1.4, time) * (1 - smoothstep(3.8, 4.15, time));
-      const handTargetX = charX + 78 * scale;
-      const handTargetY = charY + 12 * scale;
+      // เป้าหมายพลังงาน = จุด "มือขวา" จริงของตัวละคร (ขยับตามแขน)
+      const handTargetX = liveMarks.handR.x;
+      const handTargetY = liveMarks.handR.y;
 
       if (orbitVisibility > 0.01) {
         for (let i = 0; i < count; i++) {
@@ -834,6 +1141,9 @@
         ctx.restore();
       });
 
+      // 5.5 ประกายเปลวมังกรที่ผูกกับจุดสำคัญที่เลือก (fx[].mark)
+      if (state.sparkMark) drawSpark(ctx, time, scale);
+
       // 6. Energy Convergence Flash & M1014 Green Flame Draco Weapon in Hand
       if (pConverge > 0.4 && pGunAppear < 0.95) {
         const flashAlpha = Math.sin(smoothstep(0.4, 1.0, pConverge) * Math.PI);
@@ -878,6 +1188,10 @@
         ctx.fillText('กรอบตัวละครในเกม (0-100%)', bx + 8, by - 7);
         ctx.restore();
       }
+
+      // 7.5 Key Points Overlay (25 จุดของตัวละคร)
+      drawMarkerOverlay(ctx, W, scale);
+      updateMarkPos();
 
       // 8. Floating Speech Bubble ("say" field)
       if (state.poseSay.trim() && time > 0.3 && time < 4.8) {
@@ -1226,8 +1540,36 @@
     document.getElementById('btnCloseModal').addEventListener('click', closeModal);
     document.getElementById('btnCloseModalBottom').addEventListener('click', closeModal);
 
+    // Key Points interactions
+    document.getElementById('btnMarks').addEventListener('click', () => setShowMarks(!state.showMarks));
+    document.getElementById('chkMarks').addEventListener('change', (e) => setShowMarks(e.target.checked));
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.showMarks) return;
+      const k = pickMarker(e);
+      state.hoverMark = k;
+      canvas.style.cursor = k ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('pointerleave', () => { state.hoverMark = ''; canvas.style.cursor = 'default'; });
+    canvas.addEventListener('click', (e) => {
+      if (!state.showMarks) return;
+      const k = pickMarker(e);
+      if (k) selectMarker(k === state.selMark ? '' : k);
+    });
+    document.getElementById('selSparkMark').addEventListener('change', (e) => {
+      state.sparkMark = e.target.value;
+      if (state.sparkMark) {
+        selectMarker(state.sparkMark);
+        state.time = Math.max(0, SPARK.t - 0.15);   // เลื่อนไปดูตอนประกายออก
+        state.playing = true;
+        updatePlayPauseIcon();
+      }
+      updateJsonPreview();
+    });
+
     // Initialize on Window Load
     window.onload = function () {
+      buildMarkerPanel();
+      setShowMarks(true);
       resizeCanvas();
       generateAllSprites();
       requestAnimationFrame(animate);
