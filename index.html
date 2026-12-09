@@ -1,512 +1,1237 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>คลังอักขระพิเศษ</title>
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&family=Noto+Sans+Math&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --bg:#0a0912; --txt:#f3eefc; --mut:#9a93b3; --line:rgba(255,255,255,.13);
-    --glass:rgba(255,255,255,.07);
-    --a1:#fbbf24; --a2:#fb7185;
-    --grad:linear-gradient(120deg,var(--a1),var(--a2));
-    --ok:#34d399; --err:#fb7185;
-    --sym:'Noto Sans','Noto Sans Symbols','Noto Sans Symbols 2','Noto Sans Math','Noto Sans CJK JP','Segoe UI Symbol','Apple Symbols',sans-serif;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0}
-  body{background:var(--bg);color:var(--txt);font-family:'Prompt',system-ui,-apple-system,"Noto Sans Thai",sans-serif;min-height:100vh}
-  .hidden{display:none !important}
-  button{font:inherit;border:0;cursor:pointer;color:inherit}
-  input,textarea{font:inherit}
-
-  /* บล็อกเคอร์เซอร์กระพริบและการคลุมดำเลือกข้อความทั้งหมด (ยกเว้นช่องกรอก UID) */
-  body *:not(#user-uid):not(input):not(textarea) {
-      -webkit-user-select: none; /* Safari */
-      -moz-user-select: none;    /* Firefox */
-      -ms-user-select: none;     /* IE/Edge */
-      user-select: none;         /* Standard */
-      -webkit-touch-callout: none; /* ป้องกันการกดค้างบนมือถือ */
-  }
-
-  /* ===== พื้นหลังทั้งหน้า ===== */
-  #bg{position:fixed;inset:0;z-index:-3;
-    background:
-      radial-gradient(560px 420px at 100% -6%, rgba(251,113,133,.28), transparent 62%),
-      radial-gradient(520px 420px at -6% 104%, rgba(251,191,36,.20), transparent 62%),
-      var(--bg)}
-  #bgImg{position:fixed;inset:0;z-index:-2;background-size:cover;background-position:center;background-repeat:no-repeat}
-  #bgImg::after{content:"";position:absolute;inset:0;background:rgba(10,9,18,.55)}
-
-  /* ===== แถบบน ===== */
-  .bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(10,9,18,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-  .back{display:inline-flex;align-items:center;gap:4px;padding:9px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);color:var(--txt);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
-  .back:active{transform:scale(.96)}
-  .bt{flex:1;min-width:0;text-align:center;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tag{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;color:#1b1206;background:var(--grad)}
-
-  .wrap{max-width:520px;margin:0 auto;padding:6px 14px 56px}
-  .sec{margin:18px 4px 4px;font-size:13px;font-weight:600;color:var(--mut)}
-
-  /* ===== การ์ด ===== */
-  .card{margin:14px 0;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:rgba(20,17,34,.8);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-  .card.isfav{border-color:rgba(251,191,36,.55)}
-  .chead{display:flex;align-items:center;gap:10px;padding:14px 12px 12px 14px;background:linear-gradient(120deg,rgba(251,191,36,.22),rgba(251,113,133,.22));border-bottom:1px solid var(--line)}
-  .ttl{flex:1;min-width:0}
-  .ttl h2{margin:0;font-size:16px;font-weight:700;line-height:1.3;word-break:break-word}
-  .ttl small{display:block;margin-top:2px;color:var(--mut);font-size:12px;line-height:1.35;word-break:break-word}
-  .acts{display:flex;gap:6px;flex:none}
-  .ib{min-width:46px;height:42px;padding:0 11px;border-radius:13px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-size:16px;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--txt)}
-  .ib span{font-size:13px;font-weight:600}
-  .ib.like.on{color:var(--a2);border-color:var(--a2);background:rgba(251,113,133,.14)}
-  .ib.fav.on{color:var(--a1);border-color:var(--a1);background:rgba(251,191,36,.14)}
-  .ib:active{transform:scale(.92)}
-
-  .cbody{position:relative;padding:8px 12px 10px;background-image:var(--cardbg,none),linear-gradient(160deg,#1b1632,#110e20);background-size:cover;background-position:center;background-repeat:no-repeat}
-  body.hasbg .cbody::before{content:"";position:absolute;inset:0;background:rgba(8,6,16,.58)}
-  .cbody>*{position:relative}
-  .line{padding:9px 0 7px;border-bottom:1px dashed rgba(255,255,255,.12)}
-  .line:last-of-type{border-bottom:0}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .ch{min-width:40px;height:42px;padding:0 9px;border-radius:11px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-family:var(--sym);font-size:21px;color:var(--txt);line-height:1}
-  .ch:active{background:var(--grad);color:#1b1206;border-color:transparent}
-  .lact{display:flex;justify-content:flex-end;gap:6px;margin-top:7px}
-  .lact button{padding:5px 11px;border-radius:999px;font-size:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--mut)}
-  .lact .rowdel{color:var(--err);border-color:rgba(251,113,133,.45)}
-  .line.extra .chips{padding-left:8px;border-left:3px solid var(--a1)}
-  .none{padding:14px 2px;color:var(--mut);font-size:13px}
-
-  /* ===== ส่วนของแอดมิน ===== */
-  .admin{margin:14px 0 4px;padding:14px;border-radius:18px;border:1.5px dashed rgba(251,191,36,.6);background:rgba(251,191,36,.06);display:flex;flex-direction:column;gap:9px}
-  .admin b{font-size:15px}
-  .admin .hint{margin:0;color:var(--mut);font-size:12px;line-height:1.5}
-  input.f,textarea.f{width:100%;padding:12px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--txt);font-size:15px;outline:0}
-  textarea.f{min-height:84px;resize:vertical;font-family:var(--sym)}
-  input.f:focus,textarea.f:focus{border-color:var(--a1)}
-  .pri{padding:12px 14px;border-radius:12px;background:var(--grad);color:#1b1206;font-weight:700;font-size:15px}
-  .pri:disabled{opacity:.55}
-  .afoot{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px 12px;border-top:1px solid var(--line);background:rgba(251,191,36,.05)}
-  .afoot button{padding:9px 14px;border-radius:11px;font-size:13px;font-weight:600;background:rgba(255,255,255,.09);border:1px solid var(--line)}
-  .afoot .danger{color:var(--err);border-color:rgba(251,113,133,.5)}
-  .addbox{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;background:rgba(251,191,36,.05)}
-  .warn{margin:12px 0 0;padding:11px 13px;border-radius:14px;background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.5);font-size:13px;line-height:1.55;color:#ffd5db}
-
-  /* ===== ข้อความเด้ง / ป๊อปอัพ ===== */
-  .toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,16px);opacity:0;pointer-events:none;max-width:88vw;padding:11px 18px;border-radius:999px;background:rgba(24,20,40,.96);border:1px solid var(--line);font-size:14px;transition:opacity .2s,transform .2s;text-align:center;font-family:var(--sym),'Prompt',sans-serif}
-  .toast.show{opacity:1;transform:translate(-50%,0)}
-  .gate{position:fixed;inset:0;z-index:80;background:rgba(4,3,10,.9);display:none;align-items:center;justify-content:center;padding:16px}
-  .gate.show{display:flex}
-  .gbox{width:100%;max-width:340px;text-align:center;padding:22px 18px;border-radius:20px;border:1px solid var(--line);background:rgba(22,18,38,.98)}
-  .gbox b{font-size:18px}
-  .gbox p{margin:9px 0 16px;color:var(--mut);font-size:13px;line-height:1.65}
-  .gbox .pri{width:100%}
-  @media (prefers-reduced-motion:reduce){.toast{transition:none}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>M1014 Green Flame Draco — Canvas Pose Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #10b981; border-radius: 9999px; }
+    .glow-emerald {
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
+    }
+  </style>
 </head>
-<body>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
 
-<div id="bg"></div>
-<div id="bgImg" class="hidden"></div>
+  <!-- Top Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-wide text-white flex items-center gap-2">
+            M1014 กรีน เฟลม ดราโก
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">Canvas Pose Studio</span>
+          </h1>
+          <p class="text-xs text-slate-400">พรีวิวแอนิเมชัน &amp; เจนสไปรต์กราฟิกส่งออกเป็นไฟล์ <code class="text-emerald-400">.pose.json</code> อัตโนมัติ</p>
+        </div>
+      </div>
 
-<div id="app" class="hidden">
-  <div class="bar">
-    <a class="back" id="back" href="#">‹ กลับเว็บหลัก</a>
-    <div class="bt">คลังอักขระพิเศษ</div>
-    <span id="adminTag" class="tag hidden">แอดมิน</span>
+      <div class="flex items-center gap-2">
+        <button id="btnPreviewSprites" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          ดูสไปรต์ที่ฝังใน JSON
+        </button>
+        <button id="btnExportJson" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-500/25 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          ส่งออก .pose.json
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification Toast -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 border border-emerald-500/50 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+      <div class="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">✓</div>
+      <div id="toastMsg" class="text-sm font-medium">ส่งออกไฟล์สำเร็จ!</div>
+    </div>
   </div>
 
-  <main class="wrap">
-    <div id="warn" class="warn hidden"></div>
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    
+    <!-- Left Column: Interactive HTML5 Canvas Stage -->
+    <div class="lg:col-span-8 flex flex-col gap-3">
+      <div class="relative w-full aspect-[4/3] sm:aspect-[16/10] rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-2xl glow-emerald" id="canvasContainer">
+        <canvas id="stageCanvas"></canvas>
 
-    <!-- โหมดแอดมินเท่านั้น: เพิ่มการ์ดใหม่ -->
-    <section id="adminPanel" class="admin hidden">
-      <b>🛠 โหมดแอดมิน · เพิ่มการ์ดใหม่</b>
-      <input id="newTitle" class="f" placeholder="ชื่อหัวข้อการ์ด" maxlength="80" autocomplete="off">
-      <textarea id="newChars" class="f" placeholder="อักขระพิเศษ คั่นด้วยเว้นวรรค (ขึ้นบรรทัดใหม่ = เพิ่มอีกแถว) ไม่ใส่ก็ได้ เพิ่มทีหลังได้"></textarea>
-      <button id="newBtn" class="pri">＋ เพิ่มการ์ด</button>
-      <p class="hint">กดปุ่ม ＋ เพิ่มอักขระ ที่ท้ายการ์ดไหนก็ได้ เพื่อเพิ่มแถวอักขระต่อ ไม่จำกัดจำนวน (แถวที่แอดมินเพิ่มจะมีขีดสีทองด้านซ้าย)</p>
-    </section>
+        <!-- Phase Badge Overlay -->
+        <div class="absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none">
+          <span id="phaseBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-950/80 border border-emerald-500/40 text-emerald-300 backdrop-blur-md">
+            เฟส 1: ยื่นแขนเรียกพลัง
+          </span>
+          <span id="timeBadge" class="px-2.5 py-1 rounded-full text-xs font-mono bg-slate-950/80 border border-slate-700 text-slate-300 backdrop-blur-md">
+            0.00s / 5.50s
+          </span>
+        </div>
 
-    <div id="list"></div>
+        <!-- View Mode Toggle -->
+        <div class="absolute top-3 right-3 flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-xl border border-slate-800 backdrop-blur-md">
+          <button id="modeStudio" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 transition">โหมดซีนเต็ม (จอดำ)</button>
+          <button id="modeGameSim" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">จำลองกรอบตัวละครในเกม</button>
+        </div>
+      </div>
+
+      <!-- Playback Controls Bar -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-3">
+        <!-- Timeline Scrubber -->
+        <div class="flex items-center gap-3">
+          <button id="btnPlayPause" class="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition shadow-md shadow-emerald-500/20">
+            <svg id="iconPause" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <svg id="iconPlay" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+
+          <button id="btnReplay" class="px-3 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 shrink-0 transition">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            เล่นซ้ำ
+          </button>
+
+          <div class="flex-1 flex flex-col gap-1">
+            <input id="timelineSlider" type="range" min="0" max="5.5" step="0.01" value="0" class="w-full accent-emerald-500 cursor-pointer h-2 bg-slate-800 rounded-lg">
+            <div class="flex justify-between text-[10px] text-slate-400 px-0.5">
+              <span>0.0s (ยื่นแขน)</span>
+              <span>1.5s (จอดำ + มรกตวน)</span>
+              <span>3.5s (รวมพลัง)</span>
+              <span>4.2s (เสกปืน M1014)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Speed & Quick Options -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400 mr-1">ความเร็ว:</span>
+            <button data-speed="0.25" class="speed-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">0.25x สโลว์</button>
+            <button data-speed="0.5" class="speed-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">0.5x</button>
+            <button data-speed="1" class="speed-btn px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-semibold">1.0x ปกติ</button>
+          </div>
+
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300 select-none">
+            <input id="chkLoop" type="checkbox" checked class="rounded accent-emerald-500 w-4 h-4">
+            <span>วนลูปอัตโนมัติ</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Pose Customization & JSON Spec Settings -->
+    <div class="lg:col-span-4 flex flex-col gap-4">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col gap-4">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-2.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          ปรับแต่งสเปกท่าทาง (.pose.json)
+        </h2>
+
+        <!-- Pose Name & Say -->
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ชื่อท่าทาง (name)</label>
+            <input id="inpPoseName" type="text" value="M1014 กรีน เฟลม ดราโก" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:outline-none text-sm text-white">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ข้อความลอยเหนือหัว (say)</label>
+            <input id="inpPoseSay" type="text" value="จงตื่นขึ้น... กรีน เฟลม ดราโก!" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:outline-none text-sm text-white">
+          </div>
+        </div>
+
+        <!-- Theme Color Presets -->
+        <div>
+          <label class="block text-xs text-slate-400 mb-1.5">ธีมสีอัญมณีและเปลวไฟมังกร</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-theme="emerald" class="theme-btn p-2 rounded-xl bg-emerald-500/15 border border-emerald-500 text-xs font-medium text-emerald-300 flex items-center justify-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-emerald-400 shadow shadow-emerald-400"></span> มรกตเขียว
+            </button>
+            <button data-theme="cyan" class="theme-btn p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-500/50 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-cyan-400"></span> เพลิงฟ้า
+            </button>
+            <button data-theme="crimson" class="theme-btn p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500/50 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500"></span> มังกรแดง
+            </button>
+          </div>
+        </div>
+
+        <!-- Sliders for Effects & Arms -->
+        <div class="space-y-3 pt-1">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400">จำนวนผลึกมรกตที่บินวน</span>
+              <span id="valEmeraldCount" class="text-emerald-400 font-semibold">8 ชิ้น</span>
+            </div>
+            <input id="inpEmeraldCount" type="range" min="4" max="14" value="8" class="w-full accent-emerald-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400">ความเข้มจอดำดราม่า (ฉากพรีวิว)</span>
+              <span id="valDarkness" class="text-emerald-400 font-semibold">88%</span>
+            </div>
+            <input id="inpDarkness" type="range" min="30" max="98" value="88" class="w-full accent-emerald-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400">ขนาดปืน M1014 ใน fx (สูงสุด 96px)</span>
+              <span id="valGunSize" class="text-emerald-400 font-semibold">96 px</span>
+            </div>
+            <input id="inpGunSize" type="range" min="64" max="96" value="96" class="w-full accent-emerald-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+          </div>
+        </div>
+
+        <!-- Explanation Note -->
+        <div class="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/20 text-xs text-slate-300 leading-relaxed space-y-1">
+          <p class="font-semibold text-emerald-300">✨ ระบบแก้ไขจุดบกพร่องอัตโนมัติ:</p>
+          <ul class="list-disc list-inside text-slate-400 space-y-0.5 text-[11px]">
+            <li>วาดสไปรต์ <b>ผลึกมรกต 3D</b> และ <b>ปืน M1014</b> ด้วย Canvas แล้วฝังเป็น <code class="text-emerald-300">img</code> แทนอีโมจิ</li>
+            <li>จัดพิกัดวงโคจรมรกตให้วนรอบตัวซ้าย-ขวา (ไม่ลอยทับหน้าตัวละคร)</li>
+            <li>ปรับองศาแขนขวาให้ยื่นระดับอกอย่างเป็นธรรมชาติ</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Live JSON Preview Box -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex-1 flex flex-col min-h-[200px]">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-300">ตัวอย่างโครงสร้าง .pose.json</span>
+          <button id="btnCopyJson" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer">คัดลอกโค้ด JSON</button>
+        </div>
+        <pre id="jsonPreview" class="flex-1 bg-slate-950 border border-slate-800/90 rounded-xl p-3 text-[11px] font-mono text-emerald-300/90 overflow-auto max-h-52 leading-relaxed"></pre>
+      </div>
+    </div>
   </main>
-</div>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- Modal for Generated Sprites Inspection -->
+  <div id="spriteModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <h3 class="text-base font-bold text-white">สไปรต์กราฟิกที่วาดจาก Canvas (ฝังลงไฟล์ JSON)</h3>
+        <button id="btnCloseModal" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-4">รูปภาพเหล่านี้ถูกสร้างขึ้นสด ๆ ด้วย HTML5 Canvas พื้นหลังโปร่งใส และจะถูกแปลงเป็น <code class="text-emerald-400">data:image/png;base64</code> ฝังลงในฟิลด์ <code class="text-emerald-400">fx[].img</code> และ <code class="text-emerald-400">cover</code> โดยอัตโนมัติเมื่อคุณกดส่งออก</p>
+      
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center">
+          <div class="w-20 h-20 flex items-center justify-center bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:8px_8px] rounded-lg mb-2">
+            <img id="previewImgEmerald" alt="Emerald Sprite" class="w-16 h-16 object-contain">
+          </div>
+          <span class="text-xs font-medium text-emerald-300">ผลึกมรกต 3D</span>
+          <span class="text-[10px] text-slate-500">96x96 PNG</span>
+        </div>
 
-<!-- ป๊อปอัพ: ไม่มีโทเค็น / เปิดลิงก์ตรง -->
-<div id="gate" class="gate">
-  <div class="gbox">
-    <b>ต้องเข้าสู่ระบบก่อน</b>
-    <p id="gateMsg">กรุณาเข้าสู่ระบบที่เว็บหลัก แล้วกดเข้าหน้านี้จากเว็บหลักอีกครั้ง</p>
-    <button class="pri" id="gateBtn">ไปเว็บหลัก</button>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center">
+          <div class="w-20 h-20 flex items-center justify-center bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:8px_8px] rounded-lg mb-2">
+            <img id="previewImgFlame" alt="Dragon Flame Sprite" class="w-16 h-16 object-contain">
+          </div>
+          <span class="text-xs font-medium text-emerald-300">เปลวเพลิงมังกร</span>
+          <span class="text-[10px] text-slate-500">96x96 PNG</span>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center">
+          <div class="w-20 h-20 flex items-center justify-center bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:8px_8px] rounded-lg mb-2">
+            <img id="previewImgGun" alt="M1014 Draco Sprite" class="w-20 h-20 object-contain">
+          </div>
+          <span class="text-xs font-medium text-emerald-300">ปืน M1014 มังกร</span>
+          <span class="text-[10px] text-slate-500">96x96 PNG</span>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-800 flex justify-end">
+        <button id="btnCloseModalBottom" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">ตกลง</button>
+      </div>
+    </div>
   </div>
-</div>
 
-<script>
-(function(){
-  // ================== ตั้งค่า ==================
-  const BG_URL      = 'https://i.ibb.co/XkScHvtw/15237.png';   // 🖼️ ลิงก์รูปพื้นหลังทั้งหน้า (เว้นว่างไว้ก่อน เดี๋ยวมาใส่เอง)
-  const CARD_BG_URL = '';   // 🖼️ ลิงก์รูปพื้นหลังในการ์ด ตรงที่วางอักขระ (เว้นว่างไว้ก่อน เดี๋ยวมาใส่เอง)
+  <script>
+    /**
+     * ============================================================================
+     * M1014 GREEN FLAME DRACO — CANVAS ANIMATION & POSE.JSON GENERATOR
+     * ============================================================================
+     */
 
-  const MAIN_SITE_URL = 'https://suphasan887-beep.github.io/index.html/';  // เว็บหลัก
-
-  // ข้อมูลชุดเดียวกับเว็บหลัก KTOWIN-13
-  const SUPABASE_URL = 'https://ztkqtvdllpzjsvlqxzni.supabase.co';
-  const ANON_KEY = 'sb_publishable_BkDeJmZYwMys8OP4eMkpVQ_F6hrJ35t';
-
-  const TOKEN_KEY = 'chars_access_token';      // โทเค็นของหน้านี้ (แยกจากหน้าอื่น)
-  const LOCAL_PREFS_KEY = 'chars_prefs_v1';    // สำรองถูกใจ/รายการโปรดในเครื่อง ถ้ายังไม่ได้สร้างตาราง
-  // =============================================
-
-  // การ์ดพื้นฐานที่ทุกคนเห็น (สร้างจากไฟล์ txt)
-  const BUILTIN = [{"id":"b01","title":"ตัวอักษรพิเศษ A–Z","sub":"ตัวพิมพ์ใหญ่ / แต่งทรง","lines":[["Ａ","Ｂ","Ｃ","Ｄ","Ｅ","Ｆ","Ｇ","Ｈ","Ｉ","Ｊ","Ｋ","Ｌ","Ｍ","Ｎ","Ｏ","Ｐ","Ｑ","Ｒ","Ｓ","Ｔ","Ｕ","Ｖ","Ｗ","Ｘ","Ｙ","Ｚ"],["Ⓐ","Ⓑ","Ⓒ","Ⓓ","Ⓔ","Ⓕ","Ⓖ","Ⓗ","Ⓘ","Ⓙ","Ⓚ","Ⓛ","Ⓜ","Ⓝ","Ⓞ","Ⓟ","Ⓠ","Ⓡ","Ⓢ","Ⓣ","Ⓤ","Ⓥ","Ⓦ","Ⓧ","Ⓨ","Ⓩ"],["🅐","🅑","🅒","🅓","🅔","🅕","🅖","🅗","🅘","🅙","🅚","🅛","🅜","🅝","🅞","🅟","🅠","🅡","🅢","🅣","🅤","🅥","🅦","🅧","🅨","🅩"],["𝔄","𝔅","ℭ","𝔇","𝔈","𝔉","𝔊","ℌ","ℑ","𝔍","𝔎","𝔏","𝔐","𝔑","𝔒","𝔓","𝔔","ℜ","𝔖","𝔗","𝔘","𝔙","𝔚","𝔛","𝔜","ℨ"],["𝓐","𝓑","𝓒","𝓓","𝓔","𝓕","𝓖","𝓗","𝓘","𝓙","𝓚","𝓛","𝓜","𝓝","𝓞","𝓟","𝓠","𝓡","𝓢","𝓣","𝓤","𝓥","𝓦","𝓧","𝓨","𝓩"],["𝒜","ℬ","𝒞","𝒟","ℰ","ℱ","𝒢","ℋ","ℐ","𝒥","𝒦","ℒ","ℳ","𝒩","𝒪","𝒫","𝒬","ℛ","𝒮","𝒯","𝒰","𝒱","𝒲","𝒳","𝒴","𝒵"],["𝔸","𝔹","ℂ","𝔻","𝔼","𝔽","𝔾","ℍ","𝕀","𝕁","𝕂","𝕃","𝕄","ℕ","𝕆","ℙ","ℚ","ℝ","𝕊","𝕋","𝕌","𝕍","𝕎","𝕏","𝕐","ℤ"]]},{"id":"b02","title":"ตัวอักษรพิเศษ A–Z","sub":"แบบผสมสัญลักษณ์ / สไตล์เกมเมอร์","lines":[["Λ","ß","Ƈ","Đ","Ξ","F","Ǥ","H","I","J","Ƙ","L","M","N","Ø","P","Q","R","§","†","U","V","W","X","Y","Ƶ"],["Δ","Ɓ","Ç","Ɖ","Σ","Ƒ","Ɠ","Ή","Ϊ","Ɉ","Ҝ","Ł","M","Ŋ","Ɵ","Ƥ","Ǫ","Ɍ","$","Ŧ","Ʋ","W","Ӿ","Ϋ","Ȥ"],["Α","Β","Γ","Δ","Ε","Ζ","Η","Θ","Ι","Κ","Λ","Μ","Ν","Ξ","Ο","Π","Ρ","Σ","Τ","Υ","Φ","Χ","Ψ","Ω"]]},{"id":"b03","title":"ตัวอักษรพิเศษ a–z","sub":"ตัวพิมพ์เล็ก / สมอลแคป","lines":[["ａ","ｂ","ｃ","ｄ","ｅ","ｆ","ｇ","ｈ","ｉ","ｊ","ｋ","ｌ","ｍ","ｎ","ｏ","ｐ","ｑ","ｒ","ｓ","ｔ","ｕ","ｖ","ｗ","ｘ","ｙ","ｚ"],["ⓐ","ⓑ","ⓒ","ⓓ","ⓔ","ⓕ","ⓖ","ⓗ","ⓘ","ⓙ","ⓚ","ⓛ","ⓜ","ⓝ","ⓞ","ⓟ","ⓠ","ⓡ","ⓢ","ⓣ","ⓤ","ⓥ","ⓦ","ⓧ","ⓨ","ⓩ"],["🅐","🅑","🅒","🅓","🅔","🅕","🅖","🅗","🅘","🅙","🅚","🅛","🅜","🅝","🅞","🅟","🅠","🅡","🅢","🅣","🅤","🅥","🅦","🅧","🅨","🅩"],["𝔞","𝔟","𝔠","𝔡","𝔢","𝔣","𝔤","𝔥","𝔦","𝔧","𝔨","𝔩","𝔪","𝔫","𝔬","𝔭","𝔮","𝔯","𝔰","𝔱","𝔲","𝔳","𝔴","𝔵","𝔶","𝔷"],["𝓪","𝓫","𝓬","𝓭","𝓮","𝓯","𝓰","𝓱","𝓲","𝓳","𝓴","𝓵","𝓶","𝓷","𝓸","𝓹","𝓺","𝓻","𝓼","𝓽","𝓾","𝓿","𝔀","𝔵","𝔂","𝔷"],["𝒶","𝒷","𝒸","𝒹","ℯ","𝒻","ℊ","𝒽","𝒾","𝒿","𝓀","𝓁","𝓂","𝓃","ℴ","𝓅","𝓆","𝓇","𝓈","𝓉","𝓊","𝓋","𝓌","𝓍","𝓎","𝓏"],["𝕒","𝕓","𝕔","𝕕","𝕖","𝕗","𝕘","𝕙","𝕚","𝕛","𝕜","𝕝","𝕞","𝕟","𝕠","𝕡","𝕢","𝕣","𝕤","𝕥","𝕦","𝕧","𝕨","𝕩","𝕪","𝕫"],["ᴀ","ʙ","ᴄ","ᴅ","ᴇ","ꜰ","ɢ","ʜ","ɪ","ᴊ","ᴋ","ʟ","ᴍ","ɴ","ᴏ","ᴘ","ǫ","ʀ","ꜱ","ᴛ","ᴜ","ᴠ","ᴡ","ʏ","ᴢ"]]},{"id":"b04","title":"ตัวเลขพิเศษ 0–9","sub":"","lines":[["０","１","２","３","４","５","６","７","８","９"],["⓪","①","②","③","④","⑤","⑥","⑦","⑧","⑨"],["⓿","❶","❷","❸","❹","❺","❻","❼","❽","❾"],["₀","₁","₂","₃","₄","₅","₆","₇","₈","₉"],["⁰","¹","²","³","⁴","⁵","⁶","⁷","⁸","⁹"]]},{"id":"b05","title":"สัญลักษณ์และอักขระตกแต่ง","sub":"หัวท้าย / คั่นคำ / ชองว่าง","lines":[["×","•","·","°","¤","§","†","‡","№","™","®","©","℠"],["★","☆","✦","✧","✩","✪","✫","✬","✭","✮","✯","✰","❖","◈","◇","◆"],["♠","♥","♦","♣","♤","♡","♢","♧","♪","♫","♬","♭","♮","♯"],["←","↑","→","↓","↔","↕","↖","↗","↘","↙","➔","➜","➝","➞","➢","➤"],["【","】","「","」","『","』","《","》","〈","〉","〔","〕","〖","〗"],["々","〆","〇","〤","〥","〦","〧","〨","〩","〰","〜","〳","〴","〵"]]},{"id":"b06","title":"ตัวอักษรพิเศษ A–Z / a–z","sub":"ทรงใหม่ทั้งหมด ไม่ซ้ำชุดเดิม","lines":[["𝗔","𝗕","𝗖","𝗗","𝗘","𝗙","𝗚","𝗛","𝗜","𝗝","𝗞","𝗟","𝗠","𝗡","𝗢","𝗣","𝗤","𝗥","𝗦","𝗧","𝗨","𝗩","𝗪","𝗫","𝗬","𝗭"],["𝗮","𝗯","𝗰","𝗱","𝗲","𝗳","𝗴","𝗵","𝗶","𝗷","𝗸","𝗹","𝗺","𝗻","𝗼","𝗽","𝗾","𝗿","𝘀","𝘁","𝘂","𝘃","𝘄","𝘅","𝘆","𝘇"],["𝘈","𝘉","𝘊","𝘋","𝘌","𝘍","𝘎","𝘏","𝘐","𝘑","𝘒","𝘓","𝘔","𝘕","𝘖","𝘗","𝘘","𝘙","𝘚","𝘛","𝘜","𝘝","𝘞","𝘟","𝘠","𝘡"],["𝘢","𝘣","𝘤","𝘥","𝘦","𝘧","𝘨","𝘩","𝘪","𝘫","𝘬","𝘭","𝘮","𝘯","𝘰","𝘱","𝘲","𝘳","𝘴","𝘵","𝘶","𝘷","𝘸","𝘹","𝘺","𝘻"],["𝘼","𝘽","𝘾","𝘿","𝙀","𝙁","𝙂","𝙃","𝙄","𝙅","𝙆","𝙇","𝙈","𝙉","𝙊","𝙋","𝙌","𝙍","𝙎","𝙏","𝙐","𝙑","𝙒","𝙓","𝙔","𝙕"],["𝙖","𝙗","𝙘","𝙙","𝙚","𝙛","𝙜","𝙝","𝙞","𝙟","𝙠","𝙡","𝙢","𝙣","𝙤","𝙥","𝙦","𝙧","𝙨","𝙩","𝙪","𝙫","𝙬","𝙭","𝙮","𝙯"],["𝙰","𝙱","𝙲","𝙳","𝙴","𝙵","𝙶","𝙷","𝙸","𝙹","𝙺","𝙻","𝙼","𝙽","𝙾","𝙿","𝚀","𝚁","𝚂","𝚃","𝚄","𝚅","𝚆","𝚇","𝚈","𝚉"],["𝚊","𝚋","𝚌","𝚍","𝚎","𝚏","𝚐","𝚑","𝚒","𝚓","𝚔","𝚕","𝚖","𝚗","𝚘","𝚙","𝚚","𝚛","𝚜","𝚝","𝚞","𝚟","𝚠","𝚡","𝚢","𝚣"]]},{"id":"b07","title":"ตัวอักษรพิเศษวงเล็บ / สี่เหลี่ยม","sub":"ไม่ซ้ำแบบวงกลมเดิม","lines":[["⒜","⒝","⒞","⒟","⒠","⒡","⒢","⒣","⒤","⒥","⒦","⒧","⒨","⒩","⒪","⒫","⒬","⒭","⒮","⒯","⒰","⒱","⒲","⒳","⒴","⒵"],["🄰","🄱","🄲","🄳","🄴","🄵","🄶","🄷","🄸","🄹","🄺","🄻","🄼","🄽","🄾","🄿","🅀","🅁","🅂","🅃","🅄","🅅","🅆","🅇","🅈","🅉"],["🅰","🅱","🅲","🅳","🅴","🅵","🅶","🅷","🅸","🅹","🅺","🅻","🅼","🅽","🅾","🅿","🆀","🆁","🆂","🆃","🆄","🆅","🆆","🆇","🆈","🆉"]]},{"id":"b08","title":"ตัวอักษรพิเศษแนวผสม / กลับหัว / ตัวยก","sub":"","lines":[["∀","ᗺ","Ɔ","ᗡ","Ǝ","Ⅎ","פ","H","I","ſ","ʞ","˥","W","N","O","Ԁ","Q","ᴚ","S","┴","∩","Λ","M","X","⅄","Z"],["ɐ","q","ɔ","p","ǝ","ɟ","ƃ","ɥ","ı","ɾ","ʞ","l","ɯ","u","o","d","b","ɹ","s","ʇ","n","ʌ","ʍ","x","ʎ","z"],["ᵃ","ᵇ","ᶜ","ᵈ","ᵉ","ᶠ","ᵍ","ʰ","ⁱ","ʲ","ᵏ","ˡ","ᵐ","ⁿ","ᵒ","ᵖ","ʳ","ˢ","ᵗ","ᵘ","ᵛ","ʷ","ˣ","ʸ","ᶻ"],["ᴬ","ᴮ","ᴰ","ᴱ","ᴳ","ᴴ","ᴵ","ᴶ","ᴷ","ᴸ","ᴹ","ᴺ","ᴼ","ᴾ","ᴿ","ᵀ","ᵁ","ⱽ","ᵂ"]]},{"id":"b09","title":"หมวดตัวตะแกลง / เส้นขีด / เส้นตาราง","sub":"Box Drawing & Grid","lines":[["─","━","│","┃","┄","┅","┆","┇","┈","┉","┊","┋","┌","┍","┎","┏","┐","┑","┒","┓","└","┕","┖","┗","┘","┙","┚","┛"],["├","┝","┞","┟","┠","┡","┢","┣","┤","┥","┦","┧","┨","┩","┪","┫","┬","┭","┮","┯","┰","┱","┲","┳","┴","┵","┶","┷","┸","┹","┺","┻"],["┼","┽","┾","┿","╀","╁","╂","╃","╄","╅","╆","╇","╈","╉","╊","╋","╌","╍","╎","╏","═","║","╒","╓","╔","╕","╖","╗","╘","╙","╚","╛","╜","╝"],["╞","╟","╠","╡","╢","╣","╤","╥","╦","╧","╨","╩","╪","╫","╬","╭","╮","╯","╰","╱","╲","╳","╴","╵","╶","╷","╸","╹","╺","╻","╼","╽","╾","╿"]]},{"id":"b10","title":"อักขระญี่ปุ่น / จีน / เกาหลี ที่นิยมทำเป็นตัวตะแกลงแต่งชื่อ","sub":"Kanji / Katakana / Bopomofo","lines":[["么","乡","乃","刁","乙","乜","凵","匚","匸","卩","厂","厶","又","乂","彳","亍","巛","廴","廾","彐","彡","忄","扌","氵","灬","犭","礻","衤"],["ツ","シ","ソ","ン","ッ","ヽ","ヾ","ゝ","ゞ","丨","亅","丿","丶","乙","乚","乛","亠","冫","冖","讠","卩","阝","廴","凵","匚","匸","卜","厂","刀"],["ㄅ","ㄆ","ㄇ","ㄈ","ㄉ","ㄊ","ㄋ","ㄌ","ㄍ","ㄎ","ㄏ","ㄐ","ㄑ","ㄒ","ㄓ","ㄔ","ㄕ","ㄖ","ㄗ","ㄘ","ㄙ","ㄧ","ㄨ","ㄩ","ㄚ","ㄛ","ㄜ","ㄝ","ㄞ","ㄟ","ㄠ","ㄡ","ㄢ","ㄣ","ㄤ","ㄥ","ㄦ"],["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ","ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"]]},{"id":"b11","title":"หมวดสัญลักษณ์ตะแกลง / บล็อก / ลูกเล่นพิเศษเพิ่มเติม","sub":"","lines":[["▀","▁","▂","▃","▄","▅","▆","▇","█","▉","▊","▋","▌","▍","▎","▏","▐","░","▒","▓","▔","▕","▖","▗","▘","▙","▚","▛","▜","▝","▞","▟"],["■","□","▢","▣","▤","▥","▦","▧","▨","▩","▪","▫","▬","▭","▮","▯","▰","▱","▲","△","▴","▵","▶","▷","▸","▹","►","▻","▼","▽","▾","▿","◀","◁","◂","◃","◄","◅"],["○","◌","◍","◎","●","◐","◑","◒","◓","◔","◕","◖","◗","◘","◙","◚","◛","◜","◝","◞","◟","◠","◡","◢","◣","◤","◥","◦","◧","◨","◩","◪","◫","◬","◭","◮","◯"],["꧁","꧂","༺","༻","༼","༽","༆","༇","༈","༉","༊","༒","༓","༔","༕","༖","༗","༘","༙","༚","༛","༜","༝","༞","༟","卍","卐","⌘","⌥","⌦","⌫","⏎","⏏"]]},{"id":"b12","title":"อักขระกรีก / ซีริลลิก / อาร์เมเนียน / จอร์เจีย ที่มักใช้แทนตัวอักษร","sub":"","lines":[["Π","Ρ","Σ","Τ","Υ","Φ","Χ","Ψ","Ω","Ϊ","Ϋ","Ά","Έ","Ή","Ί","Ό","Ύ","Ώ"],["π","ρ","ς","τ","υ","φ","χ","ψ","ω","ϊ","ϋ","ά","έ","ή","ί","ό","ύ","ώ"],["Б","Г","Д","Ё","Ж","З","И","Й","Л","П","Ф","Ц","Ч","Ш","Щ","Ъ","Ы","Ь","Э","Ю","Я"],["б","г","д","ё","ж","з","и","й","к","л","м","н","о","п","р","с","т","у","ф","х","ц","ч","ш","щ","ъ","ы","ь","э","ю","я"],["Ա","Բ","Գ","Դ","Ե","Զ","Է","Ը","Թ","Ժ","Ի","Լ","Խ","Ծ","Կ","Հ","Ձ","Ղ","Ճ","Մ","Յ","Ն","Շ","Ո","Չ","Պ","Ջ","Ռ","Ս","Վ","Տ","Ր","Ց","Ւ","Փ","Ք","Օ","Ֆ"],["ა","ბ","გ","დ","ე","ვ","ზ","თ","ი","კ","ლ","მ","ნ","ო","პ","ჟ","რ","ს","ტ","უ","ფ","ქ","ღ","ყ","შ","ჩ","ც","ძ","წ","ჭ","ხ","ჯ","ჰ"]]},{"id":"b13","title":"อักขระโบราณ / รูน / คณิตศาสตร์","sub":"สไตล์เท่ ๆ แบบไม่ซ้ำเดิม","lines":[["ᚠ","ᚢ","ᚦ","ᚨ","ᚱ","ᚲ","ᚷ","ᚹ","ᚺ","ᚾ","ᛁ","ᛃ","ᛇ","ᛈ","ᛉ","ᛊ","ᛏ","ᛒ","ᛖ","ᛗ","ᛚ","ᛜ","ᛞ","ᛟ"],["∀","∁","∂","∃","∄","∅","∆","∇","∈","∉","∊","∋","∌","∍","∎","∏","∐","∑","−","∓","∔","∕","∖","∗","∘","∙","√","∛","∜","∝","∞","∟"],["∠","∡","∢","∣","∤","∥","∦","∧","∨","∩","∪","∫","∬","∭","∮","∯","∰","∱","∲","∳","∴","∵","∶","∷","∸","∹","∺","∻","∼","∽","∾","∿"]]},{"id":"b14","title":"สัญลักษณ์ตกแต่งแนวใหม่","sub":"ลูกศร / ดาว / หัวใจ / เส้นขั้น / อื่น ๆ ที่ยังไม่ซ้ำ","lines":[["✦","✧","✩","✪","✫","✬","✭","✮","✯","✰","✱","✲","✳","✴","✵","✶","✷","✸","✹","✺","✻","✼","✽","✾","✿","❀","❁","❂","❃","❄","❅","❆"],["❥","❦","❧","❣","❤","❥","⺥","⺦","⺧","⺨","⺩","⺪","⺫","⺬","⺭","⺮","⺯","⺰","⺱","⺲","⺳","⺴","⺵","⺶","⺷","⺸","⺹","⺺"],["➵","➸","➼","➽","➾","⤴","⤵","↵","↳","↴","↶","↷","↺","↻","↼","↽","↾","↿","⇀","⇁","⇂","⇃","⇄","⇅","⇆","⇇","⇈","⇉","⇊","⇋","⇌"],["⸰","⸱","⸲","⸳","⸴","⸵","⸶","⸷","⸺","⸻","⸼","⸽","⸾","⸿","⹀","⹁","⹂","⹃","⹄","⹅","⹆","⹇","⹈","⹉","⹊","⹋","⹌","⹍","⹎","⹏"]]},{"id":"b15","title":"อักขระทรงแปลกตาแนวเส้นขีดและเรขาคณิต","sub":"Canadian Aboriginal / Tifinagh / Cherokee","lines":[["ᐃ","ᐄ","ᐅ","ᐆ","ᐊ","ᐋ","ᐍ","ᐏ","ᐑ","ᐓ","ᐕ","ᐗ","ᐙ","ᐛ","ᐝ","ᐯ","ᐱ","ᐲ","ᐳ","ᐴ","ᐸ","ᐹ","ᐻ","ᐽ","ᐿ","ᑁ","ᑃ","ᑅ","ᑇ","ᑉ","ᑌ","ᑎ","ᑏ","ᑐ","ᑑ","ᑕ","ᑖ","ᑘ","ᑚ","ᑜ","ᑞ","ᑠ","ᑢ","ᑤ","ᑦ","ᑨ","ᑪ","ᑬ","ᑭ","ᑮ","ᑯ","ᑰ","ᑲ","ᑳ"],["ⴰ","ⴱ","ⴲ","ⴳ","ⴴ","ⴵ","ⴶ","ⴷ","ⴸ","ⴹ","ⴺ","ⴻ","ⴼ","ⴽ","ⴾ","ⴿ","ⵀ","ⵁ","ⵂ","ⵃ","ⵄ","ⵅ","ⵆ","ⵇ","ⵈ","ⵉ","ⵊ","ⵋ","ⵌ","ⵍ","ⵎ","ⵏ","ⵐ","ⵑ","ⵒ","ⵓ","ⵔ","ⵕ","ⵖ","ⵗ","ⵘ","ⵙ","ⵚ","ⵛ","ⵜ","ⵝ","ⵞ","ⵟ","ⵠ","ⵡ","ⵢ","ⵣ","ⵤ","ⵥ"],["Ꭰ","Ꭱ","Ꭲ","Ꭳ","Ꭴ","Ꭵ","Ꭶ","Ꭷ","Ꭸ","Ꭹ","Ꭺ","Ꭻ","Ꭼ","Ꭽ","Ꭾ","Ꭿ","Ꮀ","Ꮁ","Ꮂ","Ꮃ","Ꮄ","Ꮅ","Ꮆ","Ꮇ","Ꮈ","Ꮉ","Ꮊ","Ꮋ","Ꮌ","Ꮍ","Ꮎ","Ꮏ","Ꮐ","Ꮑ","Ꮒ","Ꮓ","Ꮔ","Ꮕ","Ꮖ","Ꮗ","Ꮘ","Ꮙ","Ꮚ","Ꮛ","Ꮜ","Ꮝ","Ꮞ","Ꮟ","Ꮠ","Ꮡ","Ꮢ","Ꮣ","Ꮤ","Ꮥ","Ꮦ","Ꮧ","Ꮨ","Ꮩ","Ꮪ","Ꮫ","Ꮬ","Ꮭ","Ꮮ","Ꮯ","Ꮰ","Ꮱ","Ꮲ","Ꮳ","Ꮴ","Ꮵ","Ꮶ","Ꮷ","Ꮸ","Ꮹ","Ꮺ","Ꮻ","Ꮼ","Ꮽ","Ꮾ","Ꮿ","Ᏸ","Ᏹ","Ᏺ","Ᏻ","Ᏼ"]]},{"id":"b16","title":"อักขระแนวแท่งขีดและจุด","sub":"Ogham / Yi Syllables","lines":[["ᚁ","ᚂ","ᚃ","ᚄ","ᚅ","ᚆ","ᚇ","ᚈ","ᚉ","ᚊ","ᚋ","ᚌ","ᚍ","ᚎ","ᚏ","ᚐ","ᚑ","ᚒ","ᚓ","ᚔ","ᚕ","ᚖ","ᚗ","ᚘ","ᚙ","ᚚ","᚛","᚜"],["ꀀ","ꀁ","ꀂ","ꀃ","ꀄ","ꀅ","ꀆ","ꀇ","ꀈ","ꀉ","ꀊ","ꀋ","ꀌ","ꀍ","ꀎ","ꀏ","ꀐ","ꀑ","ꀒ","ꀓ","ꀔ","ꀕ","ꀖ","ꀗ","ꀘ","ꀙ","ꀚ","ꀛ","ꀜ","ꀝ","ꀞ","ꀟ","ꀠ","ꀡ","ꀢ","ꀣ","ꀤ","ꀥ","ꀦ","ꀧ","ꀨ","ꀩ","ꀪ","ꀫ","ꀬ","ꀭ","ꀮ","ꀯ"]]},{"id":"b17","title":"สัญลักษณ์พิเศษเฉพาะทาง","sub":"หมากรุก / ลูกเต๋า / ราศี / ดาราศาสตร์ / เครื่องหมาย","lines":[["♔","♕","♖","♗","♘","♙","♚","♛","♜","♝","♞","♟","⚀","⚁","⚂","⚃","⚄","⚅"],["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓","☉","☽","☾","☿","♀","♁","♂","♃","♄","♅","♆","♇"],["☠","☢","☣","☤","☥","☦","☧","☨","☩","☪","☫","☬","☭","☮","☯","☸","☹","☺","☻"],["⚔","⚖","⚗","⚘","⚙","⚚","⚛","⚜","⚝","⚞","⚟","⚠","⚡","⚢","⚣","⚤","⚥","⚦","⚧","⚨","⚩","⚪","⚫","⚬","⚭","⚮","⚯"]]},{"id":"b18","title":"อักษรละตินส่วนขยายและสัทอักษร","sub":"Latin Extended / IPA - ใช้แทนตัว A-Z ได้เนียน ๆ","lines":[["Æ","Œ","Ø","Þ","Ð","Ŋ","Ħ","Ŧ","Ŀ","Ł","Ĳ","Ɣ","Ƨ","Ʃ","Ʊ","Ʋ","Ʒ","Ƹ","Ƽ","Ȝ","Ȣ","Ȥ","Ɂ","ɂ","Ƀ","Ʉ","Ʌ","Ɇ","Ɉ","Ɋ","Ɍ","Ɏ"],["ɑ","ɒ","ɓ","ɔ","ɕ","ɖ","ɗ","ɘ","ə","ɚ","ɛ","ɜ","ɝ","ɞ","ɟ","ɠ","ɡ","ɢ","ɣ","ɤ","ɥ","ɦ","ɧ","ɨ","ɩ","ɪ","ɫ","ɬ","ɭ","ɮ","ɯ","ɰ","ɱ","ɲ","ɳ","ɴ","ɵ","ɶ","ɷ","ɸ","ɹ","ɺ","ɻ","ɼ","ɽ","ɾ","ɿ","ʀ","ʁ","ʂ","ʃ","ʄ","ʅ","ʆ","ʇ","ʈ","ʉ","ʊ","ʋ","ʌ","ʍ","ʎ","ʏ","ʐ","ʑ","ʒ","ʓ","ʔ","ʕ","ʖ","ʗ","ʘ","ʙ","ʚ","ʛ","ʜ","ʝ","ʞ","ʟ","ʠ","ʡ","ʢ","ʣ","ʤ","ʥ","ʦ","ʧ","ʨ"]]},{"id":"b19","title":"อักขระแนวเส้นขีดและเรขาคณิตแปลกตา","sub":"Bamum / Vai / Glagolitic","lines":[["ꚠ","ꚡ","ꚢ","ꚣ","ꚤ","ꚥ","ꚦ","ꚧ","ꚨ","ꚩ","ꚪ","ꚫ","ꚬ","ꚭ","ꚮ","ꚯ","ꚰ","ꚱ","ꚲ","ꚳ","ꚴ","ꚵ","ꚶ","ꚷ","ꚸ","ꚹ","ꚺ","ꚻ","ꚼ","ꚽ","ꚾ","ꚿ"],["ꔀ","ꔁ","ꔂ","ꔃ","ꔄ","ꔅ","ꔆ","ꔇ","ꔈ","ꔉ","ꔊ","ꔋ","ꔌ","ꔍ","ꔎ","ꔏ","ꔐ","ꔑ","ꔒ","ꔓ","ꔔ","ꔕ","ꔖ","ꔗ","ꔘ","ꔙ","ꔚ","ꔛ","ꔜ","ꔝ","ꔞ","ꔟ"],["Ⰰ","Ⰱ","Ⰲ","Ⰳ","Ⰴ","Ⰵ","Ⰶ","Ⰷ","Ⰸ","Ⰹ","Ⰺ","Ⰻ","Ⰼ","Ⰽ","Ⰾ","Ⰿ","Ⱀ","Ⱁ","Ⱂ","Ⱃ","Ⱄ","Ⱅ","Ⱆ","Ⱇ","Ⱈ","Ⱉ","Ⱊ","Ⱋ","Ⱌ","Ⱍ","Ⱎ","Ⱏ"]]},{"id":"b20","title":"อักขระแนวขีดและโค้งเฉพาะกลุ่ม","sub":"Lisu / Mandaic / Phoenician","lines":[["ꓐ","ꓑ","ꓒ","ꓓ","ꓔ","ꓕ","ꓖ","ꓗ","ꓘ","ꓙ","ꓚ","ꓛ","ꓜ","ꓝ","ꓞ","ꓟ","ꓠ","ꓡ","ꓢ","ꓣ","ꓤ","ꓥ","ꓦ","ꓧ","ꓨ","ꓩ","ꓪ","ꓫ","ꓬ","ꓭ","ꓮ","ꓯ"],["ࡠ","ࡡ","ࡢ","ࡣ","ࡤ","ࡥ","ࡦ","ࡧ","ࡨ","ࡩ","ࡪ","࡫","࡬","࡭","࡮","࡯","ࡰ","ࡱ","ࡲ","ࡳ","ࡴ","ࡵ","ࡶ","ࡷ","ࡸ","ࡹ","ࡺ","ࡻ","ࡼ","ࡽ","ࡾ","ࡿ"],["𐤀","𐤁","𐤂","𐤃","𐤄","𐤅","𐤆","𐤇","𐤈","𐤉","𐤊","𐤋","𐤌","𐤍","𐤎","𐤏","𐤐","𐤑","𐤒","𐤓","𐤔","𐤕"]]},{"id":"b21","title":"สัญลักษณ์ตกแต่ง / เครื่องหมาย / ลูกเล่นเพิ่มเติม","sub":"ไม่ซ้ำชุดก่อน","lines":[["❖","⛫","⛬","⛭","⛮","⛯","⛰","⛱","⛲","⛳","⛴","⛵","⛷","⛸","⛹","⛺","⛻","⛼","⛽","⛾","⛿"],["⟐","⟑","⟒","⟓","⟔","⟕","⟖","⟗","⟘","⟙","⟚","⟛","⟜","⟝","⟞","⟟","⟠","⟡","⟢","⟣","⟤","⟥","⟦","⟧","⟨","⟩","⟪","⟫","⟮","⟯"],["⬀","⬁","⬂","⬃","⬄","⬅","⬆","⬇","⬈","⬉","⬊","⬋","⬌","⬍","⬎","⬏","⬐","⬑","⬒","⬓","⬔","⬕","⬖","⬗","⬘","⬙","⬚","⬛","⬜","⬝","⬞","⬟"]]},{"id":"b22","title":"อักษรรอยขีดและทรงเรขาคณิตโบราณ","sub":"Cuneiform / Linear B / Cypriot","lines":[["𒀀","𒀁","𒀂","𒀃","𒀄","𒀅","𒀆","𒀇","𒀈","𒀉","𒀊","𒀋","𒀌","𒀍","𒀎","𒀏","𒀐","𒀑","𒀒","𒀓","𒀔","𒀕","𒀖","𒀗","𒀘","𒀙","𒀚","𒀛","𒀜","𒀝","𒀞","𒀟"],["𐂀","𐂁","𐂂","𐂃","𐂄","𐂅","𐂆","𐂇","𐂈","𐂉","𐂊","𐂋","𐂌","𐂍","𐂎","𐂏","𐂐","𐂑","𐂒","𐂓","𐂔","𐂕","𐂖","𐂗","𐂘","𐂙","𐂚","𐂛","𐂜","𐂝","𐂞","𐂟"]]},{"id":"b23","title":"สัญลักษณ์เพิ่มเติม","sub":"ดนตรี / เครื่องหมายทางเทคนิค / รูปทรง","lines":[["𝄞","𝄢","𝄣","𝄤","𝄥","𝄦","𝄧","𝄨","𝄩","𝄪","𝄫","𝄬","𝄭","𝄮","𝄯","𝄰","𝄱","𝄲","𝄳","𝅘𝅥","𝅘𝅥𝅮","𝅘𝅥𝅯","𝅘𝅥𝅰","𝅘𝅥𝅱","𝅘𝅥𝅲"],["⌠","⌡","⌢","⌣","⌤","⌥","⌦","⌫","⌧","⌨","〈","〉","⌫","⌬","⌭","⌮","⌯","⌰","⌱","⌲","⌳","⌴","⌵","⌶","⌷","⌸","⌹","⌺","⌻","⌼","⌽","⌾","⌿","⍀","⍁","⍂","⍃","⍄","⍅","⍆","⍇","⍈","⍉","⍊","⍋","⍌","⍍","⍎","⍕","⍖","⍗","⍘","⍙","⍚","⍛","⍜","⍝","⍞","⍟","⍠","⍡","⍢","⍣","⍤","⍥","⍦","⍧","⍨","⍩","⍪","⍫","⍬","⍭","⍮","⍯","⍰","⍱","⍲","⍳","⍴","⍵","⍶","⍷","⍸","⍹","⍺"]]},{"id":"b24","title":"ตัวแปะบนตัวอักษร","sub":"Combining Marks — วางต่อหลังตัวอักษรปกติเพื่อเพิ่มขีด/จุด/เส้น","lines":[["̄","̅","̲","̳","̿","̀","́","͂","̈́","ͅ","͠","͡","͢","̶","̷","̸","̡","̢","̧","̨","̴","̵","̶","̷","̸"]]}];
-  const BSET = new Set(BUILTIN.map(b => b.id));
-
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const toks = s => String(s || '').split(/\s+/).filter(Boolean);
-  const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
-  const lsSet = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
-
-  let TOKEN = null, USER = null, IS_ADMIN = false;
-  let dbCards = new Map();   // การ์ดที่แอดมินเพิ่ม + แถวอักขระเพิ่มเติมของการ์ดพื้นฐาน
-  let prefs = new Map();     // card_id -> { liked, fav, fav_at }
-  let counts = new Map();    // card_id -> จำนวนถูกใจรวม
-  let dbOk = true, prefsMode = 'db';
-  const openAdd = new Set();
-
-  // ---------- รูปพื้นหลัง ----------
-  (function look(){
-    if(BG_URL){
-      const b = $('bgImg');
-      b.style.backgroundImage = 'url("' + BG_URL.replace(/"/g,'%22') + '")';
-      b.classList.remove('hidden');
-    }
-    if(CARD_BG_URL){
-      document.documentElement.style.setProperty('--cardbg', 'url("' + CARD_BG_URL.replace(/"/g,'%22') + '")');
-      document.body.classList.add('hasbg');
-    }
-    $('back').href = MAIN_SITE_URL;
-  })();
-
-  // ---------- ข้อความเด้ง ----------
-  let toastT = null;
-  function toast(t){
-    const el = $('toast'); el.textContent = t; el.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1700);
-  }
-
-  // ---------- ป๊อปอัพ + เตะกลับเว็บหลัก ----------
-  let kicked = false, kickT = null;
-  function kick(msg){
-    if(kicked) return; kicked = true;
-    try{ sessionStorage.removeItem(TOKEN_KEY); }catch(e){}
-    $('app').classList.add('hidden');
-    $('gateMsg').textContent = msg || 'กรุณาเข้าสู่ระบบที่เว็บหลัก แล้วกดเข้าหน้านี้จากเว็บหลักอีกครั้ง';
-    $('gate').classList.add('show');
-    let n = 4; const btn = $('gateBtn');
-    const tick = () => {
-      btn.textContent = 'ไปเว็บหลักเลย (' + n + ')';
-      if(n-- <= 0){ location.href = MAIN_SITE_URL; return; }
-      kickT = setTimeout(tick, 1000);
+    // 1. State & Configuration
+    const state = {
+      time: 0,
+      duration: 5.5,
+      playing: true,
+      speed: 1.0,
+      loop: true,
+      viewMode: 'studio', // 'studio' | 'gameSim'
+      theme: 'emerald',
+      emeraldCount: 8,
+      darkness: 0.88,
+      gunSize: 96,
+      poseName: 'M1014 กรีน เฟลม ดราโก',
+      poseSay: 'จงตื่นขึ้น... กรีน เฟลม ดราโก!'
     };
-    tick();
-    btn.onclick = () => { clearTimeout(kickT); location.href = MAIN_SITE_URL; };
-  }
-  function netFail(){
-    $('app').classList.add('hidden');
-    $('gateMsg').textContent = 'เชื่อมต่อระบบตรวจสิทธิ์ไม่ได้ ลองใหม่อีกครั้ง';
-    $('gate').classList.add('show');
-    const btn = $('gateBtn'); btn.textContent = 'ลองใหม่'; btn.onclick = () => location.reload();
-  }
 
-  // ---------- รับโทเค็นจากเว็บหลัก (#at=...) ----------
-  function getToken(){
-    const t = new URLSearchParams(location.hash.replace(/^#/, '')).get('at');
-    if(t){
-      try{ sessionStorage.setItem(TOKEN_KEY, t); }catch(e){}
-      history.replaceState(null, '', location.pathname + location.search);   // ลบโทเค็นออกจากแถบลิงก์
-      return t;
-    }
-    try{ return sessionStorage.getItem(TOKEN_KEY); }catch(e){ return null; }
-  }
-
-  // ---------- เรียก Supabase ด้วยโทเค็นของผู้ใช้ ----------
-  async function api(path, opt){
-    opt = opt || {};
-    const h = Object.assign({ apikey: ANON_KEY, Authorization: 'Bearer ' + TOKEN }, opt.headers || {});
-    if(opt.body !== undefined) h['Content-Type'] = 'application/json';
-    const r = await fetch(SUPABASE_URL + path, { method: opt.method || 'GET', headers: h, body: opt.body !== undefined ? JSON.stringify(opt.body) : undefined });
-    if(r.status === 401){ kick('เซสชันหมดอายุ กรุณากลับเว็บหลักแล้วกดเข้าหน้านี้ใหม่'); throw new Error('unauthorized'); }
-    return r;
-  }
-  const isUnauth = e => e && e.message === 'unauthorized';
-
-  // ---------- โหลดข้อมูล ----------
-  async function loadCards(){
-    try{
-      const r = await api('/rest/v1/char_cards?select=id,title,lines,created_at&order=created_at.asc');
-      if(!r.ok) throw new Error('bad');
-      const rows = await r.json();
-      dbCards = new Map(rows.map(x => [x.id, { id:x.id, title:x.title, lines:Array.isArray(x.lines) ? x.lines : [], created_at:x.created_at }]));
-      dbOk = true;
-    }catch(e){ if(isUnauth(e)) throw e; dbOk = false; dbCards = new Map(); }
-  }
-  function persistLocal(){
-    const o = {}; prefs.forEach((v,k) => { o[k] = v; });
-    lsSet(LOCAL_PREFS_KEY, JSON.stringify(o));
-  }
-  async function loadPrefs(){
-    prefs = new Map();
-    try{
-      const r = await api('/rest/v1/char_prefs?select=card_id,liked,fav,fav_at&user_id=eq.' + encodeURIComponent(USER.id));
-      if(!r.ok) throw new Error('bad');
-      (await r.json()).forEach(x => prefs.set(x.card_id, { liked:!!x.liked, fav:!!x.fav, fav_at:x.fav_at || null }));
-      prefsMode = 'db';
-    }catch(e){
-      if(isUnauth(e)) throw e;
-      prefsMode = 'local';
-      try{ const o = JSON.parse(lsGet(LOCAL_PREFS_KEY) || '{}'); Object.keys(o).forEach(k => prefs.set(k, o[k])); }catch(_){}
-    }
-  }
-  async function loadCounts(){
-    counts = new Map();
-    if(prefsMode !== 'db'){ prefs.forEach((p,id) => counts.set(id, p.liked ? 1 : 0)); return; }
-    try{
-      const r = await api('/rest/v1/char_like_counts?select=card_id,n');
-      if(r.ok) (await r.json()).forEach(x => counts.set(x.card_id, x.n));
-    }catch(e){ if(isUnauth(e)) throw e; }
-  }
-
-  // ---------- ถูกใจ / รายการโปรด ----------
-  async function savePref(id){
-    const p = prefs.get(id) || { liked:false, fav:false, fav_at:null };
-    if(prefsMode === 'local'){ persistLocal(); return; }
-    try{
-      const r = await api('/rest/v1/char_prefs?on_conflict=user_id,card_id', {
-        method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
-        body:{ user_id:USER.id, card_id:id, liked:p.liked, fav:p.fav, fav_at:p.fav_at }
-      });
-      if(!r.ok) throw new Error('bad');
-    }catch(e){
-      if(isUnauth(e)) return;
-      prefsMode = 'local'; persistLocal(); toast('บันทึกไว้ในเครื่องนี้ก่อน');
-      showWarn();
-    }
-  }
-  function toggle(id, kind){
-    const p = Object.assign({ liked:false, fav:false, fav_at:null }, prefs.get(id));
-    if(kind === 'like'){
-      p.liked = !p.liked;
-      counts.set(id, Math.max(0, (counts.get(id) || 0) + (p.liked ? 1 : -1)));
-    }else{
-      p.fav = !p.fav; p.fav_at = p.fav ? new Date().toISOString() : null;
-    }
-    prefs.set(id, p);
-    render();
-    if(kind === 'fav' && p.fav){ window.scrollTo({ top:0, behavior:'smooth' }); toast('ย้ายขึ้นบนสุดแล้ว'); }
-    savePref(id);
-  }
-
-  // ---------- สร้างรายการการ์ด ----------
-  function buildModel(){
-    const cards = [];
-    BUILTIN.forEach((b,i) => {
-      const x = dbCards.get(b.id);
-      const lines = b.lines.map(c => ({ c, db:false, k:-1 }));
-      if(x) x.lines.forEach((s,k) => { const t = toks(s); if(t.length) lines.push({ c:t, db:true, k }); });
-      cards.push({ id:b.id, title:b.title, sub:b.sub, lines, builtin:true, ord:i });
-    });
-    [...dbCards.values()].filter(c => !BSET.has(c.id))
-      .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)))
-      .forEach((c,j) => {
-        cards.push({ id:c.id, title:c.title, sub:'', builtin:false, ord:1000 + j,
-          lines:c.lines.map((s,k) => ({ c:toks(s), db:true, k })).filter(l => l.c.length) });
-      });
-    return cards;
-  }
-
-  function cardHtml(c){
-    const p = prefs.get(c.id) || {};
-    const n = counts.get(c.id) || 0;
-    const lines = c.lines.map(l => {
-      const chips = l.c.map(ch =>
-        '<button class="ch" data-c="' + esc(ch) + '" aria-label="คัดลอก ' + esc(ch) + '">' + (/^\p{M}/u.test(ch) ? '◌' : '') + esc(ch) + '</button>'
-      ).join('');
-      return '<div class="line' + (l.db ? ' extra' : '') + '"><div class="chips">' + chips + '</div>' +
-        '<div class="lact"><button data-act="row">คัดลอกทั้งแถว</button>' +
-        (IS_ADMIN && l.db ? '<button class="rowdel" data-act="delline" data-k="' + l.k + '" aria-label="ลบแถวนี้">ลบแถว</button>' : '') +
-        '</div></div>';
-    }).join('') || '<div class="none">ยังไม่มีอักขระในการ์ดนี้</div>';
-
-    let admin = '';
-    if(IS_ADMIN){
-      admin = '<div class="afoot"><button data-act="add">＋ เพิ่มอักขระ</button>' +
-        (c.builtin ? '' : '<button class="danger" data-act="delcard">🗑 ลบการ์ด</button>') + '</div>' +
-        '<div class="addbox' + (openAdd.has(c.id) ? '' : ' hidden') + '"><textarea class="f" placeholder="วางอักขระ คั่นด้วยเว้นวรรค (ขึ้นบรรทัดใหม่ = เพิ่มเป็นอีกแถว)"></textarea>' +
-        '<button class="pri" data-act="save">บันทึก</button></div>';
-    }
-
-    return '<article class="card' + (p.fav ? ' isfav' : '') + '" data-id="' + esc(c.id) + '">' +
-      '<header class="chead"><div class="ttl"><h2>' + esc(c.title) + '</h2>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</div>' +
-      '<div class="acts">' +
-        '<button class="ib like' + (p.liked ? ' on' : '') + '" data-act="like" aria-pressed="' + !!p.liked + '" aria-label="ถูกใจ">' + (p.liked ? '♥' : '♡') + '<span>' + n + '</span></button>' +
-        '<button class="ib fav' + (p.fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + !!p.fav + '" aria-label="รายการโปรด">' + (p.fav ? '★' : '☆') + '</button>' +
-      '</div></header>' +
-      '<div class="cbody">' + lines + '</div>' + admin + '</article>';
-  }
-
-  function render(){
-    const cards = buildModel();
-    const favs = cards.filter(c => prefs.get(c.id) && prefs.get(c.id).fav)
-      .sort((a,b) => String(prefs.get(b.id).fav_at || '').localeCompare(String(prefs.get(a.id).fav_at || '')));
-    const rest = cards.filter(c => !(prefs.get(c.id) && prefs.get(c.id).fav)).sort((a,b) => a.ord - b.ord);
-    let html = '';
-    if(favs.length) html += '<div class="sec">⭐ รายการโปรดของคุณ</div>' + favs.map(cardHtml).join('') + '<div class="sec">ทั้งหมด</div>';
-    html += rest.map(cardHtml).join('');
-    $('list').innerHTML = html;
-  }
-
-  function showWarn(){
-    const w = $('warn');
-    if(!IS_ADMIN || (dbOk && prefsMode === 'db')){ w.classList.add('hidden'); return; }
-    w.textContent = '⚠️ ยังไม่ได้สร้างตารางฐานข้อมูล (หรือเชื่อมต่อไม่ได้) ให้รันไฟล์ setup.sql ใน Supabase → SQL Editor ก่อน ถึงจะเพิ่มการ์ด/อักขระได้ และเก็บ ♥ ⭐ ข้ามเครื่องได้ ตอนนี้ ♥ ⭐ เก็บไว้ในเครื่องนี้ชั่วคราว';
-    w.classList.remove('hidden');
-  }
-
-  // ---------- คัดลอก ----------
-  async function copy(text, msg){
-    let ok = false;
-    try{ await navigator.clipboard.writeText(text); ok = true; }
-    catch(e){
-      try{
-        const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-        document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove();
-      }catch(_){}
-    }
-    toast(ok ? (msg || 'คัดลอก ' + text + ' แล้ว') : 'คัดลอกไม่ได้');
-  }
-
-  // ---------- แอดมิน: เพิ่ม / ลบ ----------
-  function parseLines(txt){
-    return String(txt || '').split(/\r?\n/).map(s => toks(s).join(' ')).filter(Boolean).slice(0, 200).map(s => s.slice(0, 4000));
-  }
-  const DENIED = 'บันทึกไม่ได้ (ไม่มีสิทธิ์แอดมิน หรือยังไม่ได้รัน setup.sql)';
-
-  async function createCard(title, lines){
-    const r = await api('/rest/v1/char_cards', { method:'POST', headers:{ Prefer:'return=representation' }, body:{ title, lines } });
-    const rows = r.ok ? await r.json() : [];
-    if(!rows.length) throw new Error(DENIED);
-    const x = rows[0];
-    dbCards.set(x.id, { id:x.id, title:x.title, lines:x.lines || [], created_at:x.created_at });
-  }
-  async function addLines(id, txt){
-    const add = parseLines(txt);
-    if(!add.length) return toast('วางอักขระก่อน');
-    const x = dbCards.get(id);
-    if(x){
-      const lines = x.lines.concat(add);
-      const r = await api('/rest/v1/char_cards?id=eq.' + encodeURIComponent(id), { method:'PATCH', headers:{ Prefer:'return=representation' }, body:{ lines } });
-      const rows = r.ok ? await r.json() : [];
-      if(!rows.length) throw new Error(DENIED);
-      x.lines = lines;
-    }else{
-      const b = BUILTIN.find(b => b.id === id);
-      const r = await api('/rest/v1/char_cards?on_conflict=id', { method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=representation' }, body:{ id, title:b ? b.title : id, lines:add } });
-      const rows = r.ok ? await r.json() : [];
-      if(!rows.length) throw new Error(DENIED);
-      dbCards.set(id, { id, title:rows[0].title, lines:rows[0].lines || add, created_at:rows[0].created_at });
-    }
-  }
-  async function delLine(id, k){
-    const x = dbCards.get(id); if(!x) return;
-    const lines = x.lines.filter((_,i) => i !== k);
-    if(BSET.has(id) && !lines.length){
-      const r = await api('/rest/v1/char_cards?id=eq.' + encodeURIComponent(id), { method:'DELETE', headers:{ Prefer:'return=representation' } });
-      const rows = r.ok ? await r.json() : [];
-      if(!rows.length) throw new Error(DENIED);
-      dbCards.delete(id); return;
-    }
-    const r = await api('/rest/v1/char_cards?id=eq.' + encodeURIComponent(id), { method:'PATCH', headers:{ Prefer:'return=representation' }, body:{ lines } });
-    const rows = r.ok ? await r.json() : [];
-    if(!rows.length) throw new Error(DENIED);
-    x.lines = lines;
-  }
-  async function delCard(id){
-    const r = await api('/rest/v1/char_cards?id=eq.' + encodeURIComponent(id), { method:'DELETE', headers:{ Prefer:'return=representation' } });
-    const rows = r.ok ? await r.json() : [];
-    if(!rows.length) throw new Error(DENIED);
-    dbCards.delete(id);
-  }
-
-  // ---------- ปุ่มต่าง ๆ ในรายการ ----------
-  $('list').addEventListener('click', async e => {
-    const t = e.target.closest('button'); if(!t) return;
-    const card = t.closest('.card'); if(!card) return;
-    const id = card.dataset.id;
-    if(t.classList.contains('ch')) return copy(t.dataset.c);
-    const act = t.dataset.act;
-    if(act === 'row') return copy([...t.closest('.line').querySelectorAll('.ch')].map(b => b.dataset.c).join(' '), 'คัดลอกทั้งแถวแล้ว');
-    if(act === 'like' || act === 'fav') return toggle(id, act);
-    if(!IS_ADMIN) return;
-    try{
-      if(act === 'add'){
-        if(openAdd.has(id)) openAdd.delete(id); else openAdd.add(id);
-        card.querySelector('.addbox').classList.toggle('hidden', !openAdd.has(id));
-        const ta = card.querySelector('.addbox textarea'); if(openAdd.has(id) && ta) ta.focus();
-      }else if(act === 'save'){
-        const ta = card.querySelector('.addbox textarea'); t.disabled = true;
-        try{ await addLines(id, ta.value); openAdd.delete(id); render(); toast('เพิ่มอักขระแล้ว'); }
-        finally{ t.disabled = false; }
-      }else if(act === 'delline'){
-        if(!confirm('ลบแถวนี้?')) return;
-        await delLine(id, Number(t.dataset.k)); render(); toast('ลบแถวแล้ว');
-      }else if(act === 'delcard'){
-        if(!confirm('ลบการ์ดนี้ทั้งใบ?')) return;
-        await delCard(id); render(); toast('ลบการ์ดแล้ว');
+    const themes = {
+      emerald: {
+        primary: '#10b981',
+        light: '#6ee7b7',
+        dark: '#064e3b',
+        core: '#ecfdf5',
+        glow: 'rgba(16, 185, 129, 0.85)',
+        accent: '#a3e635'
+      },
+      cyan: {
+        primary: '#06b6d4',
+        light: '#67e8f9',
+        dark: '#164e63',
+        core: '#ecfeff',
+        glow: 'rgba(6, 182, 212, 0.85)',
+        accent: '#38bdf8'
+      },
+      crimson: {
+        primary: '#f43f5e',
+        light: '#fda4af',
+        dark: '#881337',
+        core: '#fff1f2',
+        glow: 'rgba(244, 63, 94, 0.85)',
+        accent: '#fb923c'
       }
-    }catch(err){ if(!isUnauth(err)) toast(err.message === 'Failed to fetch' ? 'เชื่อมต่อไม่ได้' : err.message); }
-  });
+    };
 
-  $('newBtn').addEventListener('click', async () => {
-    const title = $('newTitle').value.trim();
-    if(!title) return toast('ใส่ชื่อหัวข้อก่อน');
-    const b = $('newBtn'); b.disabled = true;
-    try{
-      await createCard(title, parseLines($('newChars').value));
-      $('newTitle').value = ''; $('newChars').value = '';
-      render(); toast('เพิ่มการ์ดแล้ว');
-    }catch(err){ if(!isUnauth(err)) toast(err.message === 'Failed to fetch' ? 'เชื่อมต่อไม่ได้' : err.message); }
-    finally{ b.disabled = false; }
-  });
+    // Generated offscreen sprite data URLs & Image objects
+    const sprites = {
+      emeraldDataUrl: '',
+      flameDataUrl: '',
+      gunDataUrl: '',
+      coverDataUrl: '',
+      emeraldImg: new Image(),
+      flameImg: new Image(),
+      gunImg: new Image()
+    };
 
-  // ---------- เริ่มทำงาน ----------
-  async function boot(){
-    TOKEN = getToken();
-    if(!TOKEN) return kick();
-    let r;
-    try{ r = await fetch(SUPABASE_URL + '/auth/v1/user', { headers:{ apikey:ANON_KEY, Authorization:'Bearer ' + TOKEN } }); }
-    catch(e){ return netFail(); }
-    if(!r.ok) return kick('เซสชันหมดอายุ กรุณากลับเว็บหลักแล้วกดเข้าหน้านี้ใหม่');
-    try{
-      USER = await r.json();
-      try{
-        const a = await api('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(USER.id));
-        const rows = a.ok ? await a.json() : [];
-        IS_ADMIN = Array.isArray(rows) && rows.length > 0;
-      }catch(e){ if(isUnauth(e)) return; }
-      await Promise.all([loadCards(), loadPrefs()]);
-      await loadCounts();
-    }catch(e){ if(isUnauth(e)) return; return netFail(); }
-    $('adminTag').classList.toggle('hidden', !IS_ADMIN);
-    $('adminPanel').classList.toggle('hidden', !IS_ADMIN);
-    showWarn();
-    render();
-    $('app').classList.remove('hidden');
-  }
-  boot();
-})();
-</script>
+    // 2. Offscreen Sprite Generators (Creates crisp transparent PNGs for .pose.json)
+    function generateAllSprites() {
+      const t = themes[state.theme];
+
+      // --- A. 3D Faceted Emerald Crystal Sprite (96x96) ---
+      const cEmerald = document.createElement('canvas');
+      cEmerald.width = 96;
+      cEmerald.height = 96;
+      const ctxE = cEmerald.getContext('2d');
+      drawCrystalGraphic(ctxE, 48, 48, 36, t, 0);
+      sprites.emeraldDataUrl = cEmerald.toDataURL('image/png');
+      sprites.emeraldImg.src = sprites.emeraldDataUrl;
+
+      // --- B. Dragon Aura Flame Orb Sprite (96x96) ---
+      const cFlame = document.createElement('canvas');
+      cFlame.width = 96;
+      cFlame.height = 96;
+      const ctxF = cFlame.getContext('2d');
+      drawFlameOrbGraphic(ctxF, 48, 48, 34, t);
+      sprites.flameDataUrl = cFlame.toDataURL('image/png');
+      sprites.flameImg.src = sprites.flameDataUrl;
+
+      // --- C. M1014 Green Flame Draco Shotgun Sprite (96x96) ---
+      const cGun = document.createElement('canvas');
+      cGun.width = 96;
+      cGun.height = 96;
+      const ctxG = cGun.getContext('2d');
+      drawDracoM1014Graphic(ctxG, 48, 48, 0.92, t);
+      sprites.gunDataUrl = cGun.toDataURL('image/png');
+      sprites.gunImg.src = sprites.gunDataUrl;
+
+      // --- D. Cover Thumbnail Sprite (256x256) ---
+      const cCover = document.createElement('canvas');
+      cCover.width = 256;
+      cCover.height = 256;
+      const ctxC = cCover.getContext('2d');
+      ctxC.fillStyle = '#050811';
+      ctxC.fillRect(0, 0, 256, 256);
+      const rad = ctxC.createRadialGradient(128, 128, 10, 128, 128, 120);
+      rad.addColorStop(0, t.glow);
+      rad.addColorStop(1, 'rgba(5, 8, 17, 0)');
+      ctxC.fillStyle = rad;
+      ctxC.fillRect(0, 0, 256, 256);
+      drawCrystalGraphic(ctxC, 65, 65, 24, t, -0.3);
+      drawCrystalGraphic(ctxC, 195, 75, 20, t, 0.4);
+      drawDracoM1014Graphic(ctxC, 128, 136, 2.1, t);
+      sprites.coverDataUrl = cCover.toDataURL('image/png');
+
+      // Update modal previews
+      document.getElementById('previewImgEmerald').src = sprites.emeraldDataUrl;
+      document.getElementById('previewImgFlame').src = sprites.flameDataUrl;
+      document.getElementById('previewImgGun').src = sprites.gunDataUrl;
+
+      updateJsonPreview();
+    }
+
+    // Helper: Draw 3D Faceted Emerald Crystal
+    function drawCrystalGraphic(ctx, cx, cy, radius, t, angle = 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      // Outer Aura Glow
+      ctx.shadowColor = t.primary;
+      ctx.shadowBlur = 16;
+
+      const w = radius * 0.58;
+      const h = radius;
+
+      // Main Hexagon Diamond Silhouette
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.lineTo(w, -h * 0.35);
+      ctx.lineTo(w, h * 0.35);
+      ctx.lineTo(0, h);
+      ctx.lineTo(-w, h * 0.35);
+      ctx.lineTo(-w, -h * 0.35);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(-w, -h, w, h);
+      grad.addColorStop(0, t.light);
+      grad.addColorStop(0.5, t.primary);
+      grad.addColorStop(1, t.dark);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+
+      // Left Bright Facet
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.lineTo(-w, -h * 0.35);
+      ctx.lineTo(-w * 0.45, -h * 0.2);
+      ctx.lineTo(0, -h * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = t.core;
+      ctx.globalAlpha = 0.75;
+      ctx.fill();
+
+      // Inner Core Facet
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.65);
+      ctx.lineTo(w * 0.45, -h * 0.2);
+      ctx.lineTo(w * 0.45, h * 0.2);
+      ctx.lineTo(0, h * 0.65);
+      ctx.lineTo(-w * 0.45, h * 0.2);
+      ctx.lineTo(-w * 0.45, -h * 0.2);
+      ctx.closePath();
+      ctx.strokeStyle = t.core;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Sparkle Cross
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-w * 0.25, -h * 0.4, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Helper: Draw Dragon Flame Orb
+    function drawFlameOrbGraphic(ctx, cx, cy, radius, t) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const grad = ctx.createRadialGradient(0, 4, 2, 0, 0, radius);
+      grad.addColorStop(0, t.core);
+      grad.addColorStop(0.35, t.accent);
+      grad.addColorStop(0.7, t.primary);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -radius);
+      ctx.bezierCurveTo(radius * 0.9, -radius * 0.3, radius * 0.8, radius * 0.8, 0, radius);
+      ctx.bezierCurveTo(-radius * 0.8, radius * 0.8, -radius * 0.9, -radius * 0.3, 0, -radius);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Helper: Draw Stylized M1014 Green Flame Draco Shotgun
+    function drawDracoM1014Graphic(ctx, cx, cy, scale, t) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.rotate(-0.22); // Slight heroic tilt upward
+
+      // Dragon Aura Backglow
+      ctx.shadowColor = t.primary;
+      ctx.shadowBlur = 18;
+
+      // Flame Wings / Dragon Spines along top barrel
+      ctx.fillStyle = t.accent;
+      ctx.beginPath();
+      ctx.moveTo(-22, -8);
+      ctx.lineTo(-12, -20);
+      ctx.lineTo(-4, -10);
+      ctx.lineTo(8, -22);
+      ctx.lineTo(16, -10);
+      ctx.lineTo(28, -18);
+      ctx.lineTo(32, -6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main Gun Receiver & Barrel (Dark Metallic Obsidian)
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = t.light;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-34, -8, 66, 13, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Stock (Back)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(-32, -5);
+      ctx.lineTo(-46, 2);
+      ctx.lineTo(-44, 14);
+      ctx.lineTo(-26, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Pistol Grip
+      ctx.beginPath();
+      ctx.moveTo(-18, 4);
+      ctx.lineTo(-23, 17);
+      ctx.lineTo(-14, 17);
+      ctx.lineTo(-11, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Dragon Head Muzzle (Front)
+      ctx.fillStyle = t.primary;
+      ctx.beginPath();
+      ctx.moveTo(26, -11);
+      ctx.lineTo(44, -6);
+      ctx.lineTo(40, 2);
+      ctx.lineTo(45, 7);
+      ctx.lineTo(26, 7);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing Dragon Eye & Emerald Core inside Gun
+      ctx.fillStyle = t.core;
+      ctx.beginPath();
+      ctx.arc(33, -4, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Emerald Energy Core on Receiver
+      ctx.beginPath();
+      ctx.moveTo(2, -5);
+      ctx.lineTo(10, -1);
+      ctx.lineTo(2, 3);
+      ctx.lineTo(-6, -1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    }
+
+    // 3. Build Valid .pose.json Object Matching User's Manual Spec
+    function buildPoseJson() {
+      const gunSize = parseInt(state.gunSize, 10);
+      const count = parseInt(state.emeraldCount, 10);
+      const halfCount = Math.max(2, Math.min(8, Math.round(count / 2)));
+
+      return {
+        format: "pose",
+        name: state.poseName.trim() || "M1014 กรีน เฟลม ดราโก",
+        duration: 5.5,
+        repeat: 1,
+        say: state.poseSay.trim() || "กรีน เฟลม ดราโก!",
+        cover: sprites.coverDataUrl,
+        body: [
+          { t: 0.0, x: 0, y: 0, rot: 0, sx: 1, sy: 1, ease: "ease-in-out" },
+          { t: 0.7, x: -2, y: 2, rot: -4, sx: 1.02, sy: 0.98, ease: "ease-out" },
+          { t: 1.8, x: 0, y: -5, rot: 2, sx: 0.98, sy: 1.03, ease: "ease-in-out" },
+          { t: 3.4, x: 0, y: -3, rot: -2, sx: 1.01, sy: 1.01, ease: "ease-in-out" },
+          { t: 4.1, x: 3, y: 3, rot: 5, sx: 1.04, sy: 0.96, ease: "ease-out" },
+          { t: 5.5, x: 0, y: 0, rot: 0, sx: 1, sy: 1, ease: "ease-in-out" }
+        ],
+        // Arms: Extended forward at chest height (y: 54-60) so it NEVER blocks the face!
+        arms: [
+          { t: 0.0, L: [35, 62], R: [65, 62], w: 0.2 },
+          { t: 0.7, L: [30, 58], R: [84, 54], w: 1.0 },
+          { t: 3.3, L: [32, 56], R: [86, 52], w: 1.0 },
+          { t: 4.1, L: [56, 58], R: [76, 56], w: 1.0 },
+          { t: 5.0, L: [54, 59], R: [74, 57], w: 0.9 },
+          { t: 5.5, L: null, R: null, w: 0 }
+        ],
+        head: [
+          { t: 0.0, rot: 0 },
+          { t: 0.8, rot: -5 },
+          { t: 2.5, rot: 4 },
+          { t: 4.1, rot: 6 },
+          { t: 5.5, rot: 0 }
+        ],
+        // FX: Uses real Canvas-rendered transparent PNGs, orbiting left & right (never covering face center)
+        fx: [
+          // Left side emeralds orbiting upward & inward
+          {
+            t: 1.0,
+            img: sprites.emeraldDataUrl,
+            x: 12,
+            y: 72,
+            dx: 14,
+            dy: -48,
+            dur: 1.8,
+            size: 38,
+            count: halfCount
+          },
+          // Right side emeralds orbiting downward & inward
+          {
+            t: 1.2,
+            img: sprites.emeraldDataUrl,
+            x: 88,
+            y: 24,
+            dx: -14,
+            dy: 48,
+            dur: 1.8,
+            size: 38,
+            count: halfCount
+          },
+          // Dragon flame aura bursts around torso sides
+          {
+            t: 2.2,
+            img: sprites.flameDataUrl,
+            x: 18,
+            y: 55,
+            dx: 45,
+            dy: -5,
+            dur: 1.2,
+            size: 46,
+            count: 3
+          },
+          {
+            t: 2.4,
+            img: sprites.flameDataUrl,
+            x: 82,
+            y: 55,
+            dx: -15,
+            dy: -5,
+            dur: 1.2,
+            size: 46,
+            count: 3
+          },
+          // Summoned M1014 Green Flame Draco weapon at extended hands
+          {
+            t: 3.9,
+            img: sprites.gunDataUrl,
+            x: 72,
+            y: 56,
+            dx: 6,
+            dy: -3,
+            dur: 1.5,
+            size: gunSize,
+            count: 1
+          }
+        ]
+      };
+    }
+
+    function updateJsonPreview() {
+      const obj = buildPoseJson();
+      // Shorten base64 strings in visual preview box so it's readable
+      const displayObj = JSON.parse(JSON.stringify(obj));
+      displayObj.cover = "data:image/png;base64,...(ฝังรูปปกอัตโนมัติ)";
+      displayObj.fx.forEach(item => {
+        if (item.img) item.img = "data:image/png;base64,...(สไปรต์จาก Canvas)";
+      });
+      document.getElementById('jsonPreview').textContent = JSON.stringify(displayObj, null, 2);
+    }
+
+    // 4. Main Interactive Canvas Animation Renderer
+    const canvas = document.getElementById('stageCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvasContainer');
+
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Easing utilities
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    function renderScene(time) {
+      const rect = container.getBoundingClientRect();
+      const W = rect.width;
+      const H = rect.height;
+      const tTheme = themes[state.theme];
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Phase calculations (0 -> 5.5s)
+      // Phase 1 (0.0 - 1.0s): Extend arm forward
+      // Phase 2 (1.0 - 3.4s): Dramatic Blackout + 3D Orbiting Emeralds & Dragon Flame
+      // Phase 3 (3.4 - 4.1s): Energy Convergence to hand
+      // Phase 4 (4.1 - 5.5s): M1014 Green Flame Draco materializes in hand
+      const pExtend = smoothstep(0.0, 0.8, time);
+      const pBlackoutIn = smoothstep(0.8, 1.4, time);
+      const pBlackoutOut = 1 - smoothstep(4.9, 5.5, time);
+      const blackoutAlpha = pBlackoutIn * pBlackoutOut * state.darkness;
+      const pConverge = smoothstep(3.2, 4.0, time);
+      const pGunAppear = smoothstep(3.9, 4.3, time) * (1 - smoothstep(5.1, 5.5, time));
+
+      // Update Phase UI Badge
+      const badge = document.getElementById('phaseBadge');
+      if (time < 1.0) badge.textContent = 'เฟส 1: ยื่นแขนไปข้างหน้าเรียกพลัง';
+      else if (time < 3.3) badge.textContent = 'เฟส 2: จอดำดราม่า + มรกตบินหมุนวน 3D';
+      else if (time < 4.0) badge.textContent = 'เฟส 3: รวมพลังงานมังกรไว้ที่มือ';
+      else badge.textContent = 'เฟส 4: แปลงเป็นปืน M1014 กรีน เฟลม ดราโก';
+
+      document.getElementById('timeBadge').textContent = `${time.toFixed(2)}s / ${state.duration.toFixed(2)}s`;
+
+      // 1. Background Stage (Lobby Gradient vs Dramatic Blackout)
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#1e293b');
+      bgGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle Floor Grid in normal lighting
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < W; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, H * 0.72); ctx.lineTo(gx, H); ctx.stroke();
+      }
+
+      // Dramatic Blackout Overlay
+      if (blackoutAlpha > 0.01) {
+        ctx.fillStyle = `rgba(2, 4, 10, ${blackoutAlpha})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Radial Emerald Spotlight behind character
+        const spotGrad = ctx.createRadialGradient(W * 0.5, H * 0.52, 10, W * 0.5, H * 0.52, Math.min(W, H) * 0.45);
+        spotGrad.addColorStop(0, tTheme.glow.replace('0.85', (0.32 * pBlackoutIn * pBlackoutOut).toFixed(2)));
+        spotGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = spotGrad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // 2. Magic Circle on Floor
+      const charX = W * 0.5;
+      const charY = H * 0.55 + Math.sin(time * 3) * (pBlackoutIn * -4);
+      const scale = Math.min(W, H) / 430;
+
+      ctx.save();
+      ctx.translate(charX, H * 0.84);
+      ctx.scale(scale, scale * 0.32);
+      ctx.rotate(time * 0.8);
+      ctx.strokeStyle = tTheme.primary;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.35 + pBlackoutIn * 0.55;
+      ctx.beginPath();
+      ctx.arc(0, 0, 110, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 82, 0, Math.PI * 2);
+      ctx.stroke();
+      // Magic Star Polygon
+      for (let i = 0; i < 6; i++) {
+        const a1 = (i * Math.PI) / 3;
+        const a2 = ((i + 2) * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a1) * 105, Math.sin(a1) * 105);
+        ctx.lineTo(Math.cos(a2) * 105, Math.sin(a2) * 105);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Calculate 3D Orbiting Emeralds (Split into Back Layer & Front Layer for true 3D depth)
+      const count = parseInt(state.emeraldCount, 10);
+      const emeralds = [];
+      const orbitVisibility = smoothstep(0.9, 1.4, time) * (1 - smoothstep(3.8, 4.15, time));
+      const handTargetX = charX + 78 * scale;
+      const handTargetY = charY + 12 * scale;
+
+      if (orbitVisibility > 0.01) {
+        for (let i = 0; i < count; i++) {
+          const baseAngle = (i / count) * Math.PI * 2 + time * 3.4;
+          const radiusX = lerp(135 * scale, 12 * scale, pConverge);
+          const radiusY = lerp(34 * scale, 6 * scale, pConverge);
+          const spiralY = Math.sin(baseAngle * 2 + i) * 28 * scale * (1 - pConverge);
+
+          const rawX = charX + Math.cos(baseAngle) * radiusX;
+          const rawY = (charY - 5 * scale) + Math.sin(baseAngle) * radiusY + spiralY;
+
+          // Pull toward extended hand during convergence phase
+          const ex = lerp(rawX, handTargetX, pConverge * pConverge);
+          const ey = lerp(rawY, handTargetY, pConverge * pConverge);
+          const zDepth = Math.sin(baseAngle); // -1 (back) to +1 (front)
+
+          emeralds.push({
+            x: ex,
+            y: ey,
+            z: zDepth,
+            scale: (0.75 + (zDepth + 1) * 0.25) * scale * (1 - pConverge * 0.4),
+            rot: Math.cos(baseAngle) * 0.35
+          });
+        }
+      }
+
+      // Draw Back-Layer Emeralds (z < 0, behind character)
+      emeralds.filter(e => e.z < 0).forEach(e => {
+        ctx.save();
+        ctx.globalAlpha = orbitVisibility * 0.85;
+        drawCrystalGraphic(ctx, e.x, e.y, 24 * e.scale, tTheme, e.rot);
+        ctx.restore();
+      });
+
+      // 4. Draw Stylized 2D Anime Character (Extending Arm Forward)
+      drawAnimeCharacter(ctx, charX, charY, scale, pExtend, pGunAppear, tTheme, time);
+
+      // 5. Draw Front-Layer Emeralds (z >= 0, orbiting around sides/front without blocking face)
+      emeralds.filter(e => e.z >= 0).forEach(e => {
+        ctx.save();
+        ctx.globalAlpha = orbitVisibility;
+        // Energy trail
+        ctx.strokeStyle = tTheme.light;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(e.x - 14 * scale, e.y + 4 * scale);
+        ctx.stroke();
+
+        drawCrystalGraphic(ctx, e.x, e.y, 26 * e.scale, tTheme, e.rot);
+        ctx.restore();
+      });
+
+      // 6. Energy Convergence Flash & M1014 Green Flame Draco Weapon in Hand
+      if (pConverge > 0.4 && pGunAppear < 0.95) {
+        const flashAlpha = Math.sin(smoothstep(0.4, 1.0, pConverge) * Math.PI);
+        const fGrad = ctx.createRadialGradient(handTargetX, handTargetY, 2, handTargetX, handTargetY, 75 * scale);
+        fGrad.addColorStop(0, '#ffffff');
+        fGrad.addColorStop(0.3, tTheme.light);
+        fGrad.addColorStop(0.7, tTheme.glow);
+        fGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fGrad;
+        ctx.globalAlpha = flashAlpha;
+        ctx.beginPath();
+        ctx.arc(handTargetX, handTargetY, 75 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      if (pGunAppear > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = pGunAppear;
+        const gunScale = scale * (1.25 + (1 - pGunAppear) * 0.4);
+        drawDracoM1014Graphic(ctx, handTargetX + 18 * scale, handTargetY - 4 * scale, gunScale, tTheme);
+        ctx.restore();
+      }
+
+      // 7. In-Game Bounding Box Simulation Overlay (when toggled)
+      if (state.viewMode === 'gameSim') {
+        const boxW = 220 * scale;
+        const boxH = 310 * scale;
+        const bx = charX - boxW / 2;
+        const by = charY - boxH * 0.52;
+
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, boxW, boxH);
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+        ctx.fillRect(bx, by - 22, 175, 22);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = '11px Prompt, sans-serif';
+        ctx.fillText('กรอบตัวละครในเกม (0-100%)', bx + 8, by - 7);
+        ctx.restore();
+      }
+
+      // 8. Floating Speech Bubble ("say" field)
+      if (state.poseSay.trim() && time > 0.3 && time < 4.8) {
+        const sayAlpha = smoothstep(0.3, 0.6, time) * (1 - smoothstep(4.4, 4.8, time));
+        ctx.save();
+        ctx.globalAlpha = sayAlpha;
+        ctx.font = `600 ${Math.round(13 * Math.max(0.85, scale))}px Prompt, sans-serif`;
+        const text = state.poseSay.trim();
+        const tw = ctx.measureText(text).width + 24;
+        const th = 30;
+        const sx = charX - tw / 2;
+        const sy = charY - 148 * scale;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = tTheme.primary;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, tw, th, 15);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(text, charX, sy + 20);
+        ctx.restore();
+      }
+    }
+
+    // Helper: Draw 2D Anime Character with articulated forward-extending arm
+    function drawAnimeCharacter(ctx, cx, cy, scale, pExtend, pGunAppear, tTheme, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      const breathe = Math.sin(time * 3.5) * 1.5;
+
+      // Back Hair (Long Pink/Silver Anime Hair)
+      ctx.fillStyle = '#f9a8d4';
+      ctx.beginPath();
+      ctx.moveTo(-36, -65);
+      ctx.quadraticCurveTo(-55, -10, -45, 55);
+      ctx.quadraticCurveTo(0, 68, 45, 55);
+      ctx.quadraticCurveTo(55, -10, 36, -65);
+      ctx.fill();
+
+      // Legs
+      ctx.fillStyle = '#fde6d8';
+      ctx.fillRect(-16, 48, 11, 52);
+      ctx.fillRect(5, 48, 11, 52);
+
+      // Boots
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-19, 82, 16, 24, 5);
+      ctx.roundRect(3, 82, 16, 24, 5);
+      ctx.fill();
+      ctx.strokeStyle = tTheme.primary;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Left Arm (Supporting / Ready Pose)
+      ctx.save();
+      ctx.translate(-22, -12 + breathe);
+      ctx.rotate(lerp(0.25, pGunAppear > 0.3 ? -0.65 : 0.4, pExtend));
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(-7, 0, 14, 42, 7);
+      ctx.fill();
+      ctx.restore();
+
+      // Torso (Stylish White/Dark Streetwear Hoodie Dress)
+      ctx.save();
+      ctx.translate(0, breathe);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(-22, -20);
+      ctx.lineTo(22, -20);
+      ctx.lineTo(29, 54);
+      ctx.lineTo(-29, 54);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing Emerald Emblem on Chest
+      ctx.fillStyle = tTheme.primary;
+      ctx.beginPath();
+      ctx.moveTo(0, -4);
+      ctx.lineTo(7, 5);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-7, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Head & Face
+      ctx.save();
+      ctx.translate(0, -56 + breathe * 0.7);
+      ctx.rotate(lerp(0, -0.06, pExtend));
+
+      // Face Base
+      ctx.fillStyle = '#ffedd5';
+      ctx.beginPath();
+      ctx.arc(0, 0, 31, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes (Glowing with Dragon Power during Blackout)
+      const eyeColor = pExtend > 0.5 ? tTheme.primary : '#0284c7';
+      ctx.fillStyle = eyeColor;
+      ctx.beginPath();
+      ctx.ellipse(-11, 4, 4.5, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(12, 4, 4.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye Highlights
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-12.5, 2, 1.8, 0, Math.PI * 2);
+      ctx.arc(10.5, 2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Front Hair Bangs
+      ctx.fillStyle = '#fbcfe8';
+      ctx.beginPath();
+      ctx.arc(0, -6, 33, Math.PI, Math.PI * 2);
+      ctx.lineTo(32, 8);
+      ctx.lineTo(18, -8);
+      ctx.lineTo(5, 6);
+      ctx.lineTo(-8, -9);
+      ctx.lineTo(-22, 7);
+      ctx.lineTo(-32, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // RIGHT ARM — Extended Heroically Forward!
+      ctx.save();
+      ctx.translate(20, -12 + breathe);
+      // Angle rotates from down (0.2 rad) to forward-extended (-1.25 rad)
+      const armAngle = lerp(-0.2, -1.32, pExtend);
+      ctx.rotate(armAngle);
+
+      // Sleeve
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(-7, 0, 15, 56, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Hand & Glowing Energy Palm
+      ctx.fillStyle = '#ffedd5';
+      ctx.beginPath();
+      ctx.arc(0, 58, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (pExtend > 0.4) {
+        ctx.shadowColor = tTheme.primary;
+        ctx.shadowBlur = 15;
+        ctx.fillStyle = tTheme.core;
+        ctx.beginPath();
+        ctx.arc(0, 62, 6 * pExtend, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 5. Animation Loop
+    let lastTimestamp = 0;
+    function animate(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = (timestamp - lastTimestamp) / 1000;
+      lastTimestamp = timestamp;
+
+      if (state.playing) {
+        state.time += dt * state.speed;
+        if (state.time >= state.duration) {
+          if (state.loop) {
+            state.time = 0;
+          } else {
+            state.time = state.duration;
+            state.playing = false;
+            updatePlayPauseIcon();
+          }
+        }
+        document.getElementById('timelineSlider').value = state.time.toFixed(2);
+      }
+
+      renderScene(state.time);
+      requestAnimationFrame(animate);
+    }
+
+    // 6. UI Controls & Event Listeners
+    function updatePlayPauseIcon() {
+      const iconPause = document.getElementById('iconPause');
+      const iconPlay = document.getElementById('iconPlay');
+      if (state.playing) {
+        iconPause.classList.remove('hidden');
+        iconPlay.classList.add('hidden');
+      } else {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+      }
+    }
+
+    function showToast(message) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMsg').textContent = message;
+      box.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => {
+        box.classList.add('translate-y-24', 'opacity-0');
+      }, 3200);
+    }
+
+    document.getElementById('btnPlayPause').addEventListener('click', () => {
+      if (!state.playing && state.time >= state.duration) state.time = 0;
+      state.playing = !state.playing;
+      updatePlayPauseIcon();
+    });
+
+    document.getElementById('btnReplay').addEventListener('click', () => {
+      state.time = 0;
+      state.playing = true;
+      updatePlayPauseIcon();
+    });
+
+    document.getElementById('timelineSlider').addEventListener('input', (e) => {
+      state.time = parseFloat(e.target.value);
+      state.playing = false;
+      updatePlayPauseIcon();
+    });
+
+    document.getElementById('chkLoop').addEventListener('change', (e) => {
+      state.loop = e.target.checked;
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700';
+        });
+        btn.className = 'speed-btn px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-semibold';
+      });
+    });
+
+    // View Mode Toggle
+    document.getElementById('modeStudio').addEventListener('click', () => {
+      state.viewMode = 'studio';
+      document.getElementById('modeStudio').className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 transition';
+      document.getElementById('modeGameSim').className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+    });
+
+    document.getElementById('modeGameSim').addEventListener('click', () => {
+      state.viewMode = 'gameSim';
+      document.getElementById('modeGameSim').className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 transition';
+      document.getElementById('modeStudio').className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+    });
+
+    // Theme Presets
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.theme = btn.dataset.theme;
+        document.querySelectorAll('.theme-btn').forEach(b => {
+          b.className = 'theme-btn p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-600 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5';
+        });
+        btn.className = 'theme-btn p-2 rounded-xl bg-emerald-500/15 border border-emerald-500 text-xs font-medium text-emerald-300 flex items-center justify-center gap-1.5';
+        generateAllSprites();
+      });
+    });
+
+    // Customization Inputs
+    document.getElementById('inpPoseName').addEventListener('input', (e) => {
+      state.poseName = e.target.value;
+      updateJsonPreview();
+    });
+
+    document.getElementById('inpPoseSay').addEventListener('input', (e) => {
+      state.poseSay = e.target.value;
+      updateJsonPreview();
+    });
+
+    document.getElementById('inpEmeraldCount').addEventListener('input', (e) => {
+      state.emeraldCount = parseInt(e.target.value, 10);
+      document.getElementById('valEmeraldCount').textContent = `${state.emeraldCount} ชิ้น`;
+      updateJsonPreview();
+    });
+
+    document.getElementById('inpDarkness').addEventListener('input', (e) => {
+      state.darkness = parseInt(e.target.value, 10) / 100;
+      document.getElementById('valDarkness').textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById('inpGunSize').addEventListener('input', (e) => {
+      state.gunSize = parseInt(e.target.value, 10);
+      document.getElementById('valGunSize').textContent = `${state.gunSize} px`;
+      updateJsonPreview();
+    });
+
+    // Export .pose.json File Download
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      try {
+        const poseData = buildPoseJson();
+        const jsonStr = JSON.stringify(poseData, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'm1014-green-flame-draco.pose.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('ดาวน์โหลด m1014-green-flame-draco.pose.json เรียบร้อย!');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาดในการส่งออกไฟล์');
+      }
+    });
+
+    // Copy Full JSON to Clipboard
+    document.getElementById('btnCopyJson').addEventListener('click', () => {
+      const fullJson = JSON.stringify(buildPoseJson(), null, 2);
+      const textarea = document.createElement('textarea');
+      textarea.value = fullJson;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('คัดลอกโค้ด JSON ฉบับเต็ม (รวมสไปรต์ Base64) แล้ว!');
+    });
+
+    // Modal Controls
+    const modal = document.getElementById('spriteModal');
+    document.getElementById('btnPreviewSprites').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+    const closeModal = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+    document.getElementById('btnCloseModalBottom').addEventListener('click', closeModal);
+
+    // Initialize on Window Load
+    window.onload = function () {
+      resizeCanvas();
+      generateAllSprites();
+      requestAnimationFrame(animate);
+    };
+  </script>
 </body>
 </html>
